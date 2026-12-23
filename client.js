@@ -38,7 +38,7 @@ window.__ModuleLoader__.load({
     /** Stable identity of this DSH window; a hot reload replaces the implementation, not the window. */
     const CLIENT_ID = (globalThis.__dshSideBrowserWindowId ??= 'w-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36))
     /** Source stamp reported with every poll, to tell which build a window runs. */
-    const BUILD = '2026-12-23.27'
+    const BUILD = '2026-12-23.28'
     const MIN_SIZE = 200
     const MAX_SIZE = 7680
     const MAX_FULLPAGE_HEIGHT = 6000
@@ -208,6 +208,7 @@ window.__ModuleLoader__.load({
       external: '在系统浏览器中打开',
       newTab: '新建浏览器标签页',
       'address.label': '浏览器地址',
+      'toolbar.label': '浏览器工具栏',
       'address.placeholder': '输入 HTTP(S) 地址',
       'address.changed': 'URL 已变化',
       'mode.normal': '常规',
@@ -220,6 +221,7 @@ window.__ModuleLoader__.load({
       'size.scale.fit': '适应窗口',
       'size.scale.width': '适合宽度',
       'size.scale.actual': '实际大小',
+      'size.scale.percent': '固定百分比',
       'size.badge': '页面视口 {w} × {h} · 显示 {scale}%',
       'size.pending': '正在读取页面视口…',
       'size.hint': '自由尺寸：页面按 {w} × {h} 布局，再缩放显示。',
@@ -257,6 +259,7 @@ window.__ModuleLoader__.load({
       external: 'Open in system browser',
       newTab: 'New browser tab',
       'address.label': 'Browser address',
+      'toolbar.label': 'Browser toolbar',
       'address.placeholder': 'Enter an HTTP(S) address',
       'address.changed': 'URL changed',
       'mode.normal': 'Normal',
@@ -269,6 +272,7 @@ window.__ModuleLoader__.load({
       'size.scale.fit': 'Fit',
       'size.scale.width': 'Fit width',
       'size.scale.actual': 'Actual size',
+      'size.scale.percent': 'Fixed percentage',
       'size.badge': 'Page viewport {w} × {h} · shown at {scale}%',
       'size.pending': 'Reading the page viewport…',
       'size.hint': 'Free size: the page lays out at {w} × {h} and is scaled for display.',
@@ -303,15 +307,15 @@ window.__ModuleLoader__.load({
     const CSS = `
 .sb-root { display: flex; flex: 1 1 auto; flex-direction: column; height: 100%; min-height: 0; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); }
 .sb-toolbar, .sb-device { display: flex; flex: 0 0 auto; gap: 4px; align-items: center; box-sizing: border-box; padding: 5px 6px; border-bottom: 0.5px solid var(--dsw-alias-border-l3); }
-.sb-toolbar { height: 38px; }
+.sb-toolbar { min-height: 38px; flex-wrap: wrap; row-gap: 4px; }
 .sb-device { flex-wrap: wrap; font: var(--dsw-font-xxs-12); color: var(--dsw-alias-label-secondary); }
 .sb-tool { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; color: var(--dsw-alias-label-secondary); background: transparent; border: 0; border-radius: var(--dsw-radius-sm); cursor: pointer; }
 .sb-tool:disabled { color: var(--dsw-alias-label-quaternary); cursor: default; }
-.sb-tool[aria-pressed="true"] { color: var(--dsw-alias-state-business-primary); background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, transparent); }
+.sb-tool[aria-pressed="true"], .sb-tool[data-active="true"] { color: var(--dsw-alias-state-business-primary); background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, transparent); }
 @media (hover: hover) { .sb-tool:hover:not(:disabled) { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); } }
 .sb-tool:focus-visible, .sb-segment > button:focus-visible { outline: 1px solid var(--dsw-alias-state-business-primary); outline-offset: -1px; }
 .sb-tip-anchor { position: relative; display: inline-flex; flex: 0 0 auto; }
-.sb-tooltip { position: absolute; top: calc(100% + 6px); z-index: 20; width: max-content; max-width: min(240px, calc(100vw - 24px)); padding: 3px 7px; color: var(--dsw-alias-tooltip-label); font-weight: 400; font-size: 13px; line-height: 20px; white-space: nowrap; pointer-events: none; background: var(--dsw-alias-tooltip-bg); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); }
+.sb-tooltip { position: absolute; top: calc(100% + 6px); z-index: 20; width: max-content; max-width: min(240px, calc(100vw - 24px)); padding: 3px 7px; color: var(--dsw-alias-tooltip-label); font-weight: 400; font-size: 13px; line-height: 20px; white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; background: var(--dsw-alias-tooltip-bg); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); }
 .sb-tip-anchor-center .sb-tooltip { left: 50%; transform: translateX(-50%); }
 .sb-tip-anchor-start .sb-tooltip { left: 0; }
 .sb-tip-anchor-end .sb-tooltip { right: 0; }
@@ -353,6 +357,7 @@ window.__ModuleLoader__.load({
 .sb-rail-resizer:hover { background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 35%, transparent); }
 .sb-rail-resizer:focus-visible { outline: 1px solid var(--dsw-alias-state-business-primary); outline-offset: 1px; background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 35%, transparent); }
 .sb-activity { display: flex; flex: 0 0 auto; gap: 6px; align-items: center; padding: 4px 10px; color: var(--dsw-alias-label-secondary); font: var(--dsw-font-xxxs-11); background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 7%, transparent); border-bottom: 0.5px solid var(--dsw-alias-border-l3); }
+.sb-activity-idle { height: 0; padding: 0; overflow: hidden; background: transparent; border-bottom: 0; }
 .sb-spinner { flex: 0 0 auto; width: 10px; height: 10px; border: 1.5px solid color-mix(in srgb, var(--dsw-alias-state-business-primary) 28%, transparent); border-top-color: var(--dsw-alias-state-business-primary); border-radius: 50%; animation: sb-spin 0.8s linear infinite; }
 .sb-title-icon { flex: 0 0 auto; margin-right: 4px; }
 .sb-hidden { display: none !important; }
@@ -2358,6 +2363,8 @@ window.__ModuleLoader__.load({
             continue
           }
           const started = Date.now()
+          const tracked = command.type !== 'diag' && command.type !== 'ui'
+          if (tracked) commandActivity.set({ running: 1, sessionId: command.session, type: command.type })
           let result
           try {
             // A page operation that never answers must not silence this window for good.
@@ -2366,6 +2373,9 @@ window.__ModuleLoader__.load({
             result = { id: command.id, ok: true, value: await Promise.race([work, deadline]) }
           } catch (error) {
             result = { id: command.id, ok: false, error: messageOf(error) }
+          } finally {
+            // The watchdog may settle before run() itself; clear the indicator at the race owner.
+            if (tracked) commandActivity.set({ running: 0, sessionId: undefined, type: undefined })
           }
           console.debug?.('[side-browser]', command.type, Date.now() - started, 'ms', result.ok ? '' : result.error)
           await report(connection, result)
@@ -2380,25 +2390,19 @@ window.__ModuleLoader__.load({
         if ((command.type === 'diag' || command.type === 'ui') && !development) {
           throw new Error('Side Browser developer diagnostics are disabled in this profile')
         }
-        const tracked = command.type !== 'diag' && command.type !== 'ui'
-        if (tracked) commandActivity.set({ running: 1, sessionId: command.session, type: command.type })
-        try {
-          const sessionId = command.session
-          let session = tabs.get(sessionId)
-          if (session === undefined) {
-            // A session that never showed a Browser tab can still be driven, as long as it is the one on screen.
-            if (sidebarRight.mounted.getSnapshot() !== sessionId) {
-              throw new Error('no DSH window is showing this session, so the Sidebar Browser cannot be reached here')
-            }
-            if (command.type !== 'navigate' && !(command.type === 'tabs' && (command.action ?? 'list') === 'list')) {
-              throw new Error('this session has no Sidebar Browser tab yet; call browser_navigate first')
-            }
-            session = ensureSession(sessionId)
+        const sessionId = command.session
+        let session = tabs.get(sessionId)
+        if (session === undefined) {
+          // A session that never showed a Browser tab can still be driven, as long as it is the one on screen.
+          if (sidebarRight.mounted.getSnapshot() !== sessionId) {
+            throw new Error('no DSH window is showing this session, so the Sidebar Browser cannot be reached here')
           }
-          return await session.command(command)
-        } finally {
-          if (tracked) commandActivity.set({ running: 0, sessionId: undefined, type: undefined })
+          if (command.type !== 'navigate' && !(command.type === 'tabs' && (command.action ?? 'list') === 'list')) {
+            throw new Error('this session has no Sidebar Browser tab yet; call browser_navigate first')
+          }
+          session = ensureSession(sessionId)
         }
+        return await session.command(command)
       }
 
       return {
@@ -2444,7 +2448,14 @@ window.__ModuleLoader__.load({
       const id = useId()
       const [open, setOpen] = useState(false)
       const shown = open && !disabled
-      const anchor = React.cloneElement(children, {
+      useEffect(() => {
+        if (!shown) return
+        const onKeyDown = (event) => { if (event.key === 'Escape') setOpen(false) }
+        document.addEventListener('keydown', onKeyDown, true)
+        return () => { document.removeEventListener('keydown', onKeyDown, true) }
+      }, [shown])
+      // An icon button's aria-label is already its accessible name; do not repeat it as a description.
+      const anchor = children.props['aria-label'] === label ? children : React.cloneElement(children, {
         'aria-describedby': shown
           ? [children.props['aria-describedby'], id].filter(Boolean).join(' ')
           : children.props['aria-describedby'],
@@ -2459,10 +2470,10 @@ window.__ModuleLoader__.load({
       }, anchor, shown ? h('span', { id, role: 'tooltip', className: 'sb-tooltip' }, label) : null)
     }
 
-    function ToolButton({ label, onPress, disabled, onClick, children, width, tip = 'center' }) {
+    function ToolButton({ label, onPress, active, disabled, onClick, children, width, tip = 'center' }) {
       const button = h('button', {
         type: 'button', className: 'sb-tool', 'aria-label': label,
-        'aria-pressed': onPress, disabled: disabled === true, onClick, style: width === undefined ? undefined : { width },
+        'aria-pressed': onPress, 'data-active': active === true ? 'true' : undefined, disabled: disabled === true, onClick, style: width === undefined ? undefined : { width },
       }, children)
       return h(Tooltip, { label, align: tip, disabled: disabled === true }, button)
     }
@@ -2630,11 +2641,10 @@ window.__ModuleLoader__.load({
 
       return h('div', {
         className: 'sb-root', 'data-side-browser': '', 'data-side-browser-mode': state.mode, 'data-side-browser-tab': tab.id,
-        'aria-busy': frame.loading || commandBusy ? 'true' : undefined,
       },
         h('style', { 'data-side-browser-style': '' }, STYLE),
         h('form', {
-          className: 'sb-toolbar', role: 'search', 'aria-label': t('address.label'),
+          className: 'sb-toolbar', 'aria-label': t('toolbar.label'),
           onSubmit: (event) => { event.preventDefault(); loadUrl(tab.id, draft) },
         },
           h(ToolButton, { label: t('back'), tip: 'start', disabled: !frame.canGoBack, onClick: () => { goBack(tab.id) } }, Icon(PATHS.back)),
@@ -2643,11 +2653,14 @@ window.__ModuleLoader__.load({
           h('div', { className: 'sb-address-box' },
             h('input', {
               className: unknown ? 'sb-address sb-address-unknown' : 'sb-address',
-              value: draft, 'aria-label': t('address.placeholder'), placeholder: t('address.placeholder'), spellCheck: false,
+              value: draft, 'aria-label': t('address.label'), placeholder: t('address.placeholder'), spellCheck: false,
               autoComplete: 'off', autoCapitalize: 'off', inputMode: 'url', enterKeyHint: 'go',
               'aria-invalid': state.addressFailure !== undefined ? true : undefined,
               'aria-describedby': state.addressFailure !== undefined ? noticeId : undefined,
-              onChange: (event) => { setDraft(event.currentTarget.value) },
+              onChange: (event) => {
+                setDraft(event.currentTarget.value)
+                if (state.addressFailure !== undefined) controller?.patch({ addressFailure: undefined })
+              },
             }),
           ),
           h(ToolButton, {
@@ -2661,11 +2674,11 @@ window.__ModuleLoader__.load({
             onChange: (mode) => { setView(tab.id, { mode }) },
           }),
           h(ToolButton, {
-            label: fullscreen ? t('fullscreen.exit') : t('fullscreen.enter'), tip: 'end', onPress: fullscreen,
+            label: fullscreen ? t('fullscreen.exit') : t('fullscreen.enter'), tip: 'end', active: fullscreen,
             onClick: () => { if (sidebarRight.isFullscreen()) sidebarRight.exitFullscreen(); else sidebarRight.enterFullscreen() },
           }, Icon(fullscreen ? PATHS.collapse : PATHS.expand)),
           fullscreen ? h(ToolButton, {
-            key: 'rail', label: railOn ? t('rail.hide') : t('rail.show'), tip: 'end', onPress: railOn,
+            key: 'rail', label: railOn ? t('rail.hide') : t('rail.show'), tip: 'end', active: railOn,
             onClick: () => { settings.update((current) => ({ ...current, rail: { ...current.rail, enabled: !current.rail.enabled } })) },
           }, Icon(PATHS.panel)) : null,
           h(ToolButton, { label: t('newTab'), tip: 'end', onClick: () => { newTab() } }, Icon(PATHS.plus)),
@@ -2699,21 +2712,26 @@ window.__ModuleLoader__.load({
               h('option', { value: 'fit' }, t('size.scale.fit')),
               h('option', { value: 'width' }, t('size.scale.width')),
               h('option', { value: 'actual' }, t('size.scale.actual')),
-              typeof state.viewport.scale === 'number'
-                ? h('option', { value: 'percent' }, `${state.viewport.scale}%`)
-                : null,
+              h('option', { value: 'percent' }, t('size.scale.percent')),
             ),
+            typeof state.viewport.scale === 'number'
+              ? h(NumberField, {
+                label: t('size.scale.percent'), value: state.viewport.scale, min: 5, max: 400,
+                onCommit: (scale) => { setView(tab.id, { scale }) },
+              })
+              : null,
           ),
         ) : null,
-        commandBusy ? h('div', {
-          className: 'sb-activity', role: 'status', 'aria-live': 'polite', 'data-command-type': activity.type,
-        }, h('span', { className: 'sb-spinner', 'aria-hidden': 'true' }), t('activity.command')) : null,
+        h('div', {
+          className: commandBusy ? 'sb-activity' : 'sb-activity sb-activity-idle', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true',
+          'data-command-type': commandBusy ? activity.type : undefined,
+        }, commandBusy ? h(React.Fragment, null, h('span', { className: 'sb-spinner', 'aria-hidden': 'true' }), t('activity.command')) : null),
         state.addressFailure !== undefined ? h('div', { className: 'sb-notice', role: 'alert', id: noticeId }, t(`error.${state.addressFailure}`)) : null,
         frame.error !== undefined ? h('div', { className: 'sb-notice', role: 'status' }, frame.error.code !== undefined && frame.error.description !== undefined
           ? t('load.failed.detail', { code: String(frame.error.code), description: frame.error.description })
           : t('load.failed')) : null,
         h('div', { className: 'sb-main' },
-          h('div', { className: 'sb-stage', ref: stageRef, 'data-side-browser-stage': '' },
+          h('div', { className: 'sb-stage', ref: stageRef, 'data-side-browser-stage': '', 'aria-busy': frame.loading ? 'true' : undefined },
             frame.loading ? h('div', { className: 'sb-progress', role: 'progressbar', 'aria-label': t('loading'), 'aria-valuetext': t('loading') }) : null,
             h('div', { id: viewportId, className: 'sb-viewport' }),
             state.restoreTarget !== undefined ? h('section', { className: 'sb-restore', 'aria-label': t('restore.previous') },
@@ -2726,7 +2744,7 @@ window.__ModuleLoader__.load({
               }, t('restore.action')),
             ) : null,
             state.restoreTarget === undefined && (target === undefined || frame.loading) && frame.error === undefined
-              ? h('div', { className: 'sb-placeholder' }, h('div', { className: 'sb-start', role: 'status' }, t(target === undefined ? 'start' : 'loading'))) : null,
+              ? h('div', { className: 'sb-placeholder' }, h('div', { className: 'sb-start' }, t(target === undefined ? 'start' : 'loading'))) : null,
             free ? h('div', { className: 'sb-badge', title: t('size.hint', { w: state.viewport.width, h: state.viewport.height }) },
               metrics === undefined
                 ? t('size.pending')
@@ -2751,6 +2769,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'sb-rail-body' }, h(RailConversation, { ...rail, collapsed: preferences.rail.collapsed })),
             h('div', {
               className: 'sb-rail-resizer', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': t('rail.resizer'),
+              title: t('rail.resizer'),
               'aria-valuemin': preferences.rail.collapsed ? 240 : 280, 'aria-valuemax': 760, 'aria-valuenow': Math.round(railWidth),
               tabIndex: 0, onPointerDown: startResize,
               onKeyDown: (event) => {

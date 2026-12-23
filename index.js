@@ -29,7 +29,7 @@ export const inject = ['connection', 'tools']
 const CHANNEL = '/side-browser'
 
 /** Source stamp reported by the Host half; bump whenever this file changes. */
-const HOST_BUILD = '2026-12-23.4'
+const HOST_BUILD = '2026-12-23.5'
 
 /** How long one window long-poll may hang before it returns empty. */
 const HOLD_MS = 25000
@@ -336,7 +336,7 @@ function createTools(services, bridge) {
     }),
     defineTool({
       name: 'browser_navigate',
-      description: 'Navigate this session\'s browser to an HTTP(S) URL, wait for load, and return the tab and tab list. Works in a background session.',
+      description: 'Navigate this session\'s browser to an HTTP(S) URL, wait for load, and return the tab and tab list. Navigating an existing tab works in a background session; `newTab` requires this session on screen.',
       parameters: {
         url: { type: 'string', required: true, description: 'Absolute HTTP(S) URL without credentials; other schemes are rejected.' },
         newTab: { type: 'boolean', description: 'Open in a new tab in the on-screen session instead; default false.' },
