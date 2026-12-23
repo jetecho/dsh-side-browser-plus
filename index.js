@@ -29,7 +29,7 @@ export const inject = ['connection', 'tools']
 const CHANNEL = '/side-browser'
 
 /** Source stamp reported by the Host half; bump whenever this file changes. */
-const HOST_BUILD = '2026-12-23.3'
+const HOST_BUILD = '2026-12-23.4'
 
 /** How long one window long-poll may hang before it returns empty. */
 const HOLD_MS = 25000
@@ -75,6 +75,45 @@ function text(value) {
 }
 
 /**
+ * A command envelope sent to a browser window. Routing fields are added by
+ * {@link Bridge.send}; the remaining keys are the tool command's arguments.
+ * @typedef {Object} BridgeCommand
+ * @property {string} id
+ * @property {string} session
+ * @property {string} type
+ * @property {string} [action]
+ * @property {string} [tab]
+ * @property {string} [url]
+ * @property {number} [timeoutMs]
+ * @property {*} [value]
+ */
+
+/**
+ * Host-side dispatch options for one browser command.
+ * @typedef {Object} SendOptions
+ * @property {AbortSignal} [signal] cancels the pending dispatch.
+ * @property {number} [timeoutMs] overrides the configured default budget.
+ */
+
+/**
+ * Client-side poll payload and the per-window bookkeeping kept by the Bridge.
+ * @typedef {Object} BridgeWindow
+ * @property {string} id
+ * @property {boolean} desktop
+ * @property {string|undefined} build
+ * @property {Set<string>} sessions
+ * @property {number} seen
+ * @property {BridgeCommand[]} queue
+ * @property {((command: BridgeCommand) => void)|undefined} waiter
+ */
+
+/**
+ * JSON value returned by a tool: arbitrary page metadata or command result;
+ * failures are represented by `{ error: string }` until `run` throws them.
+ * @typedef {Record<string, any>} ToolResult
+ */
+
+/**
  * Command queue between the tools and the DSH windows.
  *
  * Each window polls with the session ids it can drive. A command for a session
@@ -93,7 +132,14 @@ class Bridge {
     this.sequence = 0
   }
 
-  /** Connection RPC handler: `poll`, `result` and `log` from the browser half. */
+  /**
+   * Connection RPC handler: `poll`, `result` and `log` from the browser half.
+   * @param {string} method
+   * @param {unknown} payload
+   * @param {AbortSignal} [signal]
+   * @param {{ principal?: { kind?: string } }} peer
+   * @returns {Promise<{ ok: boolean, value?: any, error?: { code: string, message: string, details: object } }>}
+   */
   async handle(method, payload, signal, peer) {
     if (peer.principal?.kind !== 'owner') {
       return { ok: false, error: { code: 'side-browser/forbidden', message: 'Side Browser requests require owner access.', details: {} } }
@@ -122,7 +168,12 @@ class Bridge {
     }
   }
 
-  /** Resolve the next command for one window, waiting up to the configured hold. */
+  /**
+   * Resolve the next command for one window, waiting up to the configured hold.
+   * @param {{ client?: string, desktop?: boolean, build?: string, sessions?: string[] }} body
+   * @param {AbortSignal} [signal]
+   * @returns {Promise<{ command?: BridgeCommand }>}
+   */
   poll(body, signal) {
     const record = this.window(body)
     const queued = record.queue.shift()
@@ -160,7 +211,13 @@ class Bridge {
     return true
   }
 
-  /** Send one command to a window that can drive `sessionId`. */
+  /**
+   * Send one command to a window that can drive `sessionId`.
+   * @param {string} sessionId
+   * @param {Record<string, any>} command
+   * @param {SendOptions} [options]
+   * @returns {Promise<any>} the window's answer, or a rejection with a dispatch/timeout reason.
+   */
   send(sessionId, command, options = {}) {
     const record = this.pick(sessionId)
     if (record === undefined) return Promise.reject(new Error(NO_WINDOW))
@@ -195,7 +252,11 @@ class Bridge {
     return promise
   }
 
-  /** Create or refresh the record of the window that just polled; drop windows long gone. */
+  /**
+   * Create or refresh the record of the window that just polled; drop windows long gone.
+   * @param {{ client?: string, desktop?: boolean, build?: string, sessions?: string[] }} body
+   * @returns {BridgeWindow}
+   */
   window(body) {
     const now = Date.now()
     for (const [key, record] of this.clients) if (now - record.seen > this.staleMs * 4) this.clients.delete(key)
@@ -212,7 +273,11 @@ class Bridge {
     return record
   }
 
-  /** The freshest window that can drive `sessionId`; desktop windows outrank web pages. */
+  /**
+   * The freshest window that can drive `sessionId`; desktop windows outrank web pages.
+   * @param {string} sessionId
+   * @returns {BridgeWindow|undefined}
+   */
   pick(sessionId) {
     const now = Date.now()
     let best
@@ -240,9 +305,9 @@ const JSON_OUTPUT = { schema: { type: 'json' }, render: (_args, value) => text(v
 
 /**
  * Build the `browser_*` tools over `bridge`.
- * @param services - optional services bound by `ctx.inject` (attachments, llm).
- * @param bridge - command queue to the DSH windows.
- * @returns tool definitions for `ctx.tools.register`.
+ * @param {{ attachments?: any, llm?: any }} services - optional services bound by `ctx.inject`.
+ * @param {Bridge} bridge - command queue to the DSH windows.
+ * @returns {object[]} tool definitions for `ctx.tools.register`.
  */
 function createTools(services, bridge) {
   const send = (exec, command, timeoutMs) => {
@@ -453,8 +518,10 @@ async function declinesImages(llm, exec) {
 
 /**
  * Install the browser channel and the tools.
- * @param ctx - Host context carrying the Connection and tool services.
- * @param config - Row config: `debugLog` names an optional log file.
+ * @param {any} ctx - Host context carrying the Connection and tool services.
+ * @param {{ debugLog?: string, development?: boolean, holdMs?: number, callTimeoutMs?: number }} [config]
+ *   Row config: an optional debug log file, developer-surface gate and Host timing budgets.
+ * @returns {void}
  */
 export function apply(ctx, config = {}) {
   const holdMs = config.holdMs ?? HOLD_MS

@@ -38,7 +38,7 @@ window.__ModuleLoader__.load({
     /** Stable identity of this DSH window; a hot reload replaces the implementation, not the window. */
     const CLIENT_ID = (globalThis.__dshSideBrowserWindowId ??= 'w-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36))
     /** Source stamp reported with every poll, to tell which build a window runs. */
-    const BUILD = '2026-12-23.26'
+    const BUILD = '2026-12-23.27'
     const MIN_SIZE = 200
     const MAX_SIZE = 7680
     const MAX_FULLPAGE_HEIGHT = 6000
@@ -63,6 +63,98 @@ window.__ModuleLoader__.load({
       ['390 × 844', 390, 844],
       ['375 × 667', 375, 667],
     ]
+
+    // ───────── types (JSDoc) ─────────
+
+    /**
+     * A normalized per-tab layout view. Width and height are page CSS pixels;
+     * the display scale never changes the page's viewport or coordinates.
+     * @typedef {Object} BrowserView
+     * @property {'normal'|'free'} mode
+     * @property {number} width
+     * @property {number} height
+     * @property {'fit'|'width'|'actual'|number} scale
+     */
+
+    /**
+     * One command received over `/side-browser` (or sent by the test hook).
+     * Only the fields relevant to `type` are read.
+     * @typedef {Object} BrowserCommand
+     * @property {string} type
+     * @property {string} [id]
+     * @property {string} [session]
+     * @property {string} [action]
+     * @property {string} [tab]
+     * @property {string} [url]
+     * @property {boolean} [newTab]
+     * @property {'normal'|'free'} [mode]
+     * @property {number} [width]
+     * @property {number} [height]
+     * @property {'fit'|'width'|'actual'|number} [scale]
+     * @property {string} [ref]
+     * @property {string} [selector]
+     * @property {number} [x]
+     * @property {number} [y]
+     * @property {string} [button]
+     * @property {boolean} [doubleClick]
+     * @property {string} [text]
+     * @property {boolean} [submit]
+     * @property {boolean} [clear]
+     * @property {string} [key]
+     * @property {string[]} [modifiers]
+     * @property {'top'|'bottom'} [to]
+     * @property {number} [ms]
+     * @property {number} [timeoutMs]
+     * @property {number} [maxLines]
+     * @property {number} [maxWidth]
+     * @property {number} [waitMs]
+     * @property {'png'|'jpeg'} [format]
+     * @property {boolean} [fullPage]
+     * @property {string} [code]
+     */
+
+    /**
+     * Stable summary of one tab, also returned by browser_tabs.
+     * @typedef {Object} TabSummary
+     * @property {string} id
+     * @property {string} url
+     * @property {string} title
+     * @property {boolean} visible whether this tab is displayed on screen
+     * @property {boolean} [active]
+     * @property {'normal'|'free'} mode
+     * @property {BrowserView & { displayScale?: number, innerWidth?: number, innerHeight?: number, devicePixelRatio?: number }} viewport
+     */
+
+    /**
+     * Slot face handed to the sidebar body and title: mounting plus tab actions.
+     * @typedef {Object} BrowserFace
+     * @property {Record<string, Function>} keyedHooks
+     * @property {(tabId: string) => any} controllerOf
+     * @property {(request: { tabId: string, signal: AbortSignal, viewportId: string, initialUrl?: string, openTab: (url: string) => void }) => () => void} mount
+     * @property {(tabId: string, value: string) => void} loadUrl
+     * @property {(tabId: string) => void} restore
+     * @property {(tabId: string) => void} goBack
+     * @property {(tabId: string) => void} goForward
+     * @property {(tabId: string) => void} reload
+     * @property {(tabId: string, view: Partial<BrowserView>) => void} setView
+     * @property {(tabId: string, visible: boolean) => void} setVisible
+     * @property {(tabId: string, info: { navigation?: any, tabVisible?: boolean, fullscreen?: boolean, expanded?: boolean, floating?: boolean }) => void} report
+     * @property {() => void} newTab
+     */
+
+    /**
+     * Per-session tab collection behind the slot face and command channel.
+     * @typedef {Object} SessionTabs
+     * @property {string} sessionId
+     * @property {Map<string, any>} controllers
+     * @property {() => any} active
+     * @property {() => TabSummary[]} list
+     * @property {(url?: string) => void} openTab
+     * @property {(controller: any) => string|undefined} initialUrlOf
+     * @property {BrowserFace} face
+     * @property {(command: BrowserCommand) => Promise<any>} command
+     * @property {() => Promise<void>} dispose
+     */
 
     // ───────── small helpers ─────────
 
@@ -1636,6 +1728,7 @@ window.__ModuleLoader__.load({
         }
       }
 
+      /** @returns {TabSummary} */
       summary() {
         const state = this.store.getSnapshot()
         return {
@@ -1972,6 +2065,8 @@ window.__ModuleLoader__.load({
     /**
      * Controllers of every Browser tab in one Session, behind the callbacks the
      * tab body and the command channel use.
+     * @param {{ sessionId: string, createPage: Function, settings: any, sidebarRight: any, notify?: Function }} deps
+     * @returns {SessionTabs}
      */
     function createSessionTabs({ sessionId, createPage, settings, sidebarRight, notify }) {
       const controllers = new Map()
@@ -2119,6 +2214,11 @@ window.__ModuleLoader__.load({
           report: (tabId, info) => { controllers.get(tabId)?.report(info) },
           newTab: () => { openTab() },
         },
+        /**
+         * Run one tool/UI command for this session.
+         * @param {BrowserCommand} cmd
+         * @returns {Promise<any>}
+         */
         async command(cmd) {
           const type = cmd.type
           if (type === 'diag') {
@@ -2207,7 +2307,11 @@ window.__ModuleLoader__.load({
 
     // ───────── command channel ─────────
 
-    /** Poll the Host for commands and answer each one. */
+    /**
+     * Poll the Host for commands, answer each one, and report developer visibility.
+     * @param {{ desktop: boolean, tabs: Map<string, SessionTabs>, settings: any, sidebarRight: any, ensureSession: (sessionId: string) => SessionTabs }} deps
+     * @returns {{ start: (connection: any) => () => void, debug: (command: BrowserCommand) => Promise<any> }}
+     */
     function createChannel({ desktop, tabs, settings, sidebarRight, ensureSession }) {
       const stoppedSignal = new AbortController()
       let stopped = false
@@ -2268,6 +2372,10 @@ window.__ModuleLoader__.load({
         }
       }
 
+      /**
+       * @param {BrowserCommand} command
+       * @returns {Promise<any>}
+       */
       async function run(command) {
         if ((command.type === 'diag' || command.type === 'ui') && !development) {
           throw new Error('Side Browser developer diagnostics are disabled in this profile')
