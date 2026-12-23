@@ -39,7 +39,7 @@ window.__ModuleLoader__.load({
     /** Stable identity of this DSH window; a hot reload replaces the implementation, not the window. */
     const CLIENT_ID = (globalThis.__dshSideBrowserWindowId ??= 'w-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36))
     /** Source stamp reported with every poll, to tell which build a window runs. */
-    const BUILD = '2026-12-23.36'
+    const BUILD = '2026-12-23.37'
     const MIN_SIZE = 200
     const MAX_SIZE = 7680
     const MAX_FULLPAGE_HEIGHT = 6000
@@ -233,8 +233,6 @@ window.__ModuleLoader__.load({
       'size.badge': '页面视口 {w} × {h} · 显示 {scale}%',
       'size.pending': '正在读取页面视口…',
       'size.hint': '自由尺寸：页面按 {w} × {h} 布局，再缩放显示。',
-      'chat.show': '显示聊天浮窗',
-      'chat.hide': '隐藏聊天浮窗',
       'chat.open': '打开聊天浮窗',
       'chat.fold': '收起成悬浮按钮',
       'chat.expand': '展开会话内容',
@@ -289,8 +287,6 @@ window.__ModuleLoader__.load({
       'size.badge': 'Page viewport {w} × {h} · shown at {scale}%',
       'size.pending': 'Reading the page viewport…',
       'size.hint': 'Free size: the page lays out at {w} × {h} and is scaled for display.',
-      'chat.show': 'Show the floating chat',
-      'chat.hide': 'Hide the floating chat',
       'chat.open': 'Open the chat',
       'chat.fold': 'Fold to a floating button',
       'chat.expand': 'Expand the conversation',
@@ -456,7 +452,8 @@ window.__ModuleLoader__.load({
         // False until a size is chosen in the toolbar or by a tool: until then new tabs follow the display.
         sizePicked: source.sizePicked === true,
         chat: {
-          enabled: chat.enabled !== false,
+          // No `enabled`: the chat is never hidden as a whole, only folded to its launcher, so a
+          // record that once hid it is ignored on purpose.
           state: chatState(chat),
           width: clamp(int(chat.width, 420), CHAT_MIN_WIDTH, CHAT_MAX_WIDTH),
           height: clamp(int(chat.height, 560), CHAT_MIN_HEIGHT, CHAT_MAX_HEIGHT),
@@ -2567,7 +2564,7 @@ window.__ModuleLoader__.load({
       panel: ['M1.75 4.25a2 2 0 0 1 2-2h8.5a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-8.5a2 2 0 0 1-2-2z', 'M10.25 2.25v11.5'],
       chevronDown: 'M4 6.2l4 4 4-4',
       chevronUp: 'M4 9.8l4-4 4 4',
-      close: ['M4.2 4.2l7.6 7.6', 'M11.8 4.2l-7.6 7.6'],
+      minimize: 'M3.25 8h9.5',
       globe: ['M8 1.75a6.25 6.25 0 1 0 0 12.5A6.25 6.25 0 0 0 8 1.75z', 'M1.9 8h12.2', 'M8 1.9c1.7 1.7 2.5 3.8 2.5 6.1S9.7 12.4 8 14.1C6.3 12.4 5.5 10.3 5.5 8S6.3 3.6 8 1.9z'],
       chat: ['M2.75 2.75h10.5a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H7.25L4 13.5v-2.25H2.75a1 1 0 0 1-1-1V3.75a1 1 0 0 1 1-1z', 'M5.25 6.25h5.5', 'M5.25 8.5h3'],
     }
@@ -2871,7 +2868,7 @@ window.__ModuleLoader__.load({
             onClick: () => { setChat({ state: expanded ? 'compact' : 'expanded' }) },
           }, Icon(expanded ? PATHS.chevronDown : PATHS.chevronUp),
             unread && !expanded ? h('span', { key: 'unread', className: 'sb-chat-unread', 'aria-hidden': 'true' }) : null),
-          h(ToolButton, { label: t('chat.fold'), tip: 'end', onClick: () => { setChat({ state: 'button' }) } }, Icon(PATHS.close)),
+          h(ToolButton, { label: t('chat.fold'), tip: 'end', onClick: () => { setChat({ state: 'button' }) } }, Icon(PATHS.minimize)),
         ),
         h('div', { className: 'sb-chat-body', id: bodyId, ref: bodyRef },
           h(ChatConversation, { useSession, useConversation, useSessions, sessionId, renderFactorySlot, openWorkspace, collapsed: !expanded })),
@@ -2929,7 +2926,9 @@ window.__ModuleLoader__.load({
       const [draft, setDraft] = useAddressDraft(target?.url ?? initialUrl.current, state.addressRevision)
       const free = state.mode === 'free'
       const fullscreen = sidebar.fullscreen === true && panel.isFloating !== true
-      const chatOn = fullscreen && preferences.chat.enabled
+      // The chat is always there while fullscreen: at worst folded to its launcher.
+      const chatOn = fullscreen
+      const chatFolded = preferences.chat.state === 'button'
       const metrics = state.metrics
       const presetIndex = PRESETS.findIndex(([, width, height]) => width === state.viewport.width && height === state.viewport.height)
 
@@ -2974,8 +2973,8 @@ window.__ModuleLoader__.load({
             onClick: unknown || target === undefined ? undefined : () => { window.open(target.url, '_blank', 'noopener,noreferrer') },
           }, Icon(PATHS.external, 14)),
           fullscreen ? h(ToolButton, {
-            key: 'chat', label: chatOn ? t('chat.hide') : t('chat.show'), tip: 'end', active: chatOn,
-            onClick: () => { settings.update((current) => ({ ...current, chat: { ...current.chat, enabled: !current.chat.enabled } })) },
+            key: 'chat', label: chatFolded ? t('chat.open') : t('chat.fold'), tip: 'end', active: !chatFolded,
+            onClick: () => { settings.update((current) => ({ ...current, chat: { ...current.chat, state: current.chat.state === 'button' ? 'expanded' : 'button' } })) },
           }, Icon(PATHS.panel)) : null,
           h(ToolButton, { label: t('newTab'), tip: 'end', onClick: () => { newTab() } }, Icon(PATHS.plus)),
         ),

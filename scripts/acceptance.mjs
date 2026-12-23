@@ -541,7 +541,7 @@ try {
   await step('fullscreen shows the chat card compact to the input, over the page', async () => {
     needsScreen()
     uiChanged = true
-    const value = await send(session, { type: 'ui', fullscreen: true, chat: { enabled: true, state: 'compact' } })
+    const value = await send(session, { type: 'ui', fullscreen: true, chat: { state: 'compact' } })
     expect(value.fullscreen === true, JSON.stringify(value))
     const dom = (await send(session, { type: 'diag' })).dom ?? {}
     expect(dom.mounted === true, 'the tab body is not mounted')
@@ -597,12 +597,13 @@ try {
     return `launcher ${button.rect.width} px at ${button.rect.x},${button.rect.y} over a ${dom.stage?.width}x${dom.stage?.height} page area; reopened ${after.chat.rect.width}x${after.chat.rect.height}`
   })
 
-  await step('the toolbar toggle hides the chat entirely', async () => {
+  await step('a record that once hid the chat is ignored: it only ever folds', async () => {
     needsScreen()
-    await send(session, { type: 'ui', chat: { enabled: false } })
+    const stale = await send(session, { type: 'ui', chat: { enabled: false, state: 'button' } })
+    expect(stale.chat.enabled === undefined, `the chat still carries an enable switch: ${JSON.stringify(stale.chat)}`)
     const dom = (await send(session, { type: 'diag' })).dom
-    expect(dom.chat === null && dom.chatButton === null, `the chat still shows: ${JSON.stringify(dom.chat?.rect ?? dom.chatButton?.rect)}`)
-    return `page area ${dom.stage?.width}x${dom.stage?.height} with nothing over it`
+    expect(dom.chat === null && dom.chatButton !== null, `expected only the launcher: ${JSON.stringify([dom.chat?.rect, dom.chatButton?.rect])}`)
+    return `the launcher ${dom.chatButton.rect.width} px stays over a ${dom.stage?.width}x${dom.stage?.height} page area`
   })
 
   await step('leaving fullscreen', async () => {

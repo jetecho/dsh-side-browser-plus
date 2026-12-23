@@ -40,7 +40,7 @@
 - **紧凑（默认）**：标题行 + 输入框，随时能提问。标题行显示聊天情况（`运行中`、`发送失败` / `上次运行出错`）。
 - **展开**：点标题行的箭头，卡片向上长高，显示完整会话内容；再点一次退回紧凑。
 
-从紧凑态的输入框发送、会话开始运行时卡片自动展开，好看到回复；不在展开态时本轮结束会留一个「有新内容」的小点，直到看过。标题行上的 × 把卡片收起成悬浮按钮（下次全屏还在），工具栏的面板按钮才把整套浮窗隐藏 / 叫回。拖动卡片左边缘调宽度，展开后拖上边缘调高度；键盘方向键也可以（按住 Shift 步长更大）。宽度和高度各记各的。
+从紧凑态的输入框发送、会话开始运行时卡片自动展开，好看到回复；不在展开态时本轮结束会留一个「有新内容」的小点，直到看过。标题行上的 − 把卡片最小化成悬浮按钮（下次全屏还在）；工具栏的面板按钮做同样的收起 / 展开。浮窗不会被整体隐藏，最多收成圆钮。拖动卡片左边缘调宽度，展开后拖上边缘调高度；键盘方向键也可以（按住 Shift 步长更大）。宽度和高度各记各的。
 
 全屏时主区域的会话被盖住，所以同一时刻只有一个输入框可见；两处绑定的是同一份输入状态。
 
@@ -150,7 +150,7 @@ await ctx.get('sideBrowser').send(session, { type: 'diag', captures: true }, { t
 await ctx.get('sideBrowser').send(session, { type: 'ui', fullscreen: true, chat: { state: 'expanded' } })
 ```
 
-`ui` 不带字段时只读，返回 `{ fullscreen, expanded, chat, defaults, sizePicked }`；带 `expanded`（右侧栏是否展开）、`chat`（浮窗的 `enabled` / `state`（`button` 悬浮按钮 / `compact` 紧凑 / `expanded` 展开）/ `width` / `height`）、`defaults`（新标签页的默认视图）或 `sizePicked` 时会写入。右侧栏是窗口级设置，其余是进程级设置，都作用于屏幕上的会话。
+`ui` 不带字段时只读，返回 `{ fullscreen, expanded, chat, defaults, sizePicked }`；带 `expanded`（右侧栏是否展开）、`chat`（浮窗的 `state`（`button` 悬浮按钮 / `compact` 紧凑 / `expanded` 展开）/ `width` / `height`）、`defaults`（新标签页的默认视图）或 `sizePicked` 时会写入。右侧栏是窗口级设置，其余是进程级设置，都作用于屏幕上的会话。
 
 文件：
 
