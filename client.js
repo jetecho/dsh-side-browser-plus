@@ -11,9 +11,10 @@
  * - chat control. The Host half's `browser_*` tools reach this page over the
  *   Connection RPC channel `/side-browser`: the page long-polls for commands
  *   and runs them against its `<webview>` (snapshot, click, type, screenshot…).
- * - a session rail. While the Sidebar is fullscreen, a column on the right
- *   holds the current session's input and a collapsible transcript, rendered
- *   through the shared `conversation.content` factory.
+ * - a floating chat. While the Sidebar is fullscreen, a card anchored at the
+ *   bottom-right corner of the page holds the current session's input and
+ *   status; one click unfolds the transcript above it, rendered through the
+ *   shared `conversation.content` factory.
  *
  * Desktop (Electron) uses the leased `<webview>` exactly like the shipped
  * browser. A plain web page falls back to a sandboxed iframe without automation.
@@ -38,11 +39,18 @@ window.__ModuleLoader__.load({
     /** Stable identity of this DSH window; a hot reload replaces the implementation, not the window. */
     const CLIENT_ID = (globalThis.__dshSideBrowserWindowId ??= 'w-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36))
     /** Source stamp reported with every poll, to tell which build a window runs. */
-    const BUILD = '2026-12-23.32'
+    const BUILD = '2026-12-23.35'
     const MIN_SIZE = 200
     const MAX_SIZE = 7680
     const MAX_FULLPAGE_HEIGHT = 6000
     const MAX_ADDRESS_LENGTH = 16 * 1024
+    /** Size range of the fullscreen chat card, in CSS px; the stage bounds it further. */
+    const CHAT_MIN_WIDTH = 320
+    const CHAT_MAX_WIDTH = 760
+    const CHAT_MIN_HEIGHT = 240
+    const CHAT_MAX_HEIGHT = 1600
+    /** Margin between the chat card and the edges of the page area. */
+    const CHAT_INSET = 12
     const POLL_DELAY_MS = 15000
     /** Upper bound for one command in a window; above every Host-side budget. */
     const WATCHDOG_MS = 100000
@@ -225,12 +233,17 @@ window.__ModuleLoader__.load({
       'size.badge': '页面视口 {w} × {h} · 显示 {scale}%',
       'size.pending': '正在读取页面视口…',
       'size.hint': '自由尺寸：页面按 {w} × {h} 布局，再缩放显示。',
-      'rail.show': '显示会话栏',
-      'rail.hide': '隐藏会话栏',
-      'rail.expand': '展开会话内容',
-      'rail.collapse': '收起会话内容，只留输入框',
-      'rail.title': '当前会话',
-      'rail.resizer': '拖动调整会话栏宽度',
+      'chat.show': '显示聊天浮窗',
+      'chat.hide': '隐藏聊天浮窗',
+      'chat.expand': '展开会话内容',
+      'chat.collapse': '收起会话内容，只留输入框',
+      'chat.title': '当前会话',
+      'chat.running': '运行中',
+      'chat.sendFailed': '发送失败',
+      'chat.failed': '上次运行出错',
+      'chat.unread': '有新的会话内容',
+      'chat.resize.width': '拖动调整聊天浮窗宽度',
+      'chat.resize.height': '拖动调整聊天浮窗高度',
       start: '输入地址开始浏览，或直接让聊天里的助手用浏览器工具打开页面。',
       loading: '正在打开…',
       'activity.command': '正在执行浏览器命令…',
@@ -274,12 +287,17 @@ window.__ModuleLoader__.load({
       'size.badge': 'Page viewport {w} × {h} · shown at {scale}%',
       'size.pending': 'Reading the page viewport…',
       'size.hint': 'Free size: the page lays out at {w} × {h} and is scaled for display.',
-      'rail.show': 'Show the session rail',
-      'rail.hide': 'Hide the session rail',
-      'rail.expand': 'Expand the conversation',
-      'rail.collapse': 'Collapse to the input box',
-      'rail.title': 'Current session',
-      'rail.resizer': 'Drag to resize the session rail',
+      'chat.show': 'Show the floating chat',
+      'chat.hide': 'Hide the floating chat',
+      'chat.expand': 'Expand the conversation',
+      'chat.collapse': 'Collapse to the input box',
+      'chat.title': 'Current session',
+      'chat.running': 'Running',
+      'chat.sendFailed': 'Send failed',
+      'chat.failed': 'The last run failed',
+      'chat.unread': 'New conversation content',
+      'chat.resize.width': 'Drag to resize the chat width',
+      'chat.resize.height': 'Drag to resize the chat height',
       start: 'Enter an address to start browsing, or ask the assistant in the chat to open the page with its browser tools.',
       loading: 'Opening…',
       'activity.command': 'Running browser command…',
@@ -336,6 +354,8 @@ window.__ModuleLoader__.load({
 .sb-webview-free { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
 .sb-frame { display: flex; flex: 1 1 auto; width: 100%; min-width: 0; min-height: 0; border: 0; background: var(--dsw-alias-bg-base); }
 .sb-badge { position: absolute; right: 10px; bottom: 10px; z-index: 2; max-width: calc(100% - 20px); box-sizing: border-box; padding: 3px 8px; overflow: hidden; color: var(--dsw-alias-label-secondary); font: var(--dsw-font-xxxs-11); text-overflow: ellipsis; white-space: nowrap; pointer-events: none; background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 88%, transparent); border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-sm); }
+/* The chat card sits in that corner, so the badge moves to the other one while the card shows. */
+.sb-badge-left { right: auto; left: 10px; }
 .sb-placeholder { position: absolute; inset: 0; z-index: 3; display: flex; box-sizing: border-box; padding: 24px; pointer-events: none; }
 .sb-start { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; color: var(--dsw-alias-label-tertiary); font: var(--dsw-font-xs-13); text-align: center; }
 .sb-restore { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 8px; box-sizing: border-box; padding: 24px; overflow: auto; text-align: center; }
@@ -345,14 +365,24 @@ window.__ModuleLoader__.load({
 .sb-restore > button { flex-shrink: 0; margin-bottom: auto; }
 .sb-notice { flex: 0 0 auto; padding: 6px 12px; color: var(--dsw-alias-state-error-primary); font: var(--dsw-font-xxxs-11); background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent); }
 .sb-limit { flex: 0 0 auto; margin: 0; padding: 4px 10px; overflow: hidden; color: var(--dsw-alias-label-tertiary); font: var(--dsw-font-xxxs-11); text-overflow: ellipsis; white-space: nowrap; border-top: 0.5px solid var(--dsw-alias-border-l3); }
-.sb-rail { position: relative; display: flex; flex: 0 0 auto; flex-direction: column; min-width: 0; min-height: 0; background: var(--dsw-alias-bg-base); border-left: 0.5px solid var(--dsw-alias-border-l3); }
-.sb-rail-head { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; height: 38px; box-sizing: border-box; padding: 0 6px 0 12px; border-bottom: 0.5px solid var(--dsw-alias-border-l3); }
-.sb-rail-title { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--dsw-alias-label-secondary); font: var(--dsw-font-xxs-12); text-overflow: ellipsis; white-space: nowrap; }
-.sb-rail-body { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
-.sb-rail-resizer { position: absolute; top: 0; bottom: 0; left: -3px; z-index: 4; width: 6px; cursor: col-resize; }
-.sb-rail-resizer:hover { background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 35%, transparent); }
-.sb-rail-resizer:focus-visible { outline: 1px solid var(--dsw-alias-state-business-primary); outline-offset: 1px; background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 35%, transparent); }
-.sb-activity { position: absolute; top: 10px; left: calc((100% - var(--sb-rail-width, 0px)) / 2); z-index: 12; display: flex; gap: 6px; align-items: center; box-sizing: border-box; max-width: calc(100% - var(--sb-rail-width, 0px) - 24px); padding: 4px 12px; color: var(--dsw-alias-tooltip-label); font: var(--dsw-font-xxs-12); white-space: nowrap; pointer-events: none; user-select: none; background: var(--dsw-alias-tooltip-bg); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 999px; transform: translateX(-50%); }
+/* The fullscreen chat card: over the page at its bottom-right corner, never taking width from it. */
+.sb-chat { position: absolute; right: ${CHAT_INSET}px; bottom: ${CHAT_INSET}px; z-index: 10; display: flex; flex-direction: column; box-sizing: border-box; min-width: 0; max-width: calc(100% - ${CHAT_INSET * 2}px); max-height: calc(100% - ${CHAT_INSET * 2}px); overflow: hidden; background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 10px; box-shadow: 0 8px 24px color-mix(in srgb, var(--dsw-alias-bg-mask-1) 60%, transparent), 0 1px 3px color-mix(in srgb, var(--dsw-alias-bg-mask-1) 40%, transparent); transform-origin: 100% 100%; animation: sb-chat-in 160ms cubic-bezier(0.2, 0, 0, 1); }
+/* Expanded: as tall as chosen, but never more than 85% of the page area so the page stays visible. */
+.sb-chat-expanded { height: min(var(--sb-chat-height, 560px), 85%); }
+.sb-chat-head { position: relative; display: flex; flex: 0 0 auto; align-items: center; gap: 4px; height: 36px; box-sizing: border-box; padding: 0 6px 0 12px; border-bottom: 0.5px solid var(--dsw-alias-border-l3); }
+.sb-chat-title { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--dsw-alias-label-secondary); font: var(--dsw-font-xxs-12); text-overflow: ellipsis; white-space: nowrap; }
+.sb-chat-status { display: inline-flex; flex: 0 0 auto; gap: 4px; align-items: center; color: var(--dsw-alias-label-secondary); font: var(--dsw-font-xxxs-11); white-space: nowrap; }
+.sb-chat-status[data-tone='error'] { color: var(--dsw-alias-state-error-primary); }
+.sb-chat-unread { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--dsw-alias-state-business-primary); }
+/* Collapsed: the body is as tall as the composer. Expanded: it fills what the head leaves. */
+.sb-chat-body { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; }
+.sb-chat-expanded .sb-chat-body { flex: 1 1 auto; }
+.sb-chat-resize { position: absolute; z-index: 4; }
+.sb-chat-resize:hover, .sb-chat-resize[data-active='true'] { background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 35%, transparent); }
+.sb-chat-resize:focus-visible { outline: 1px solid var(--dsw-alias-state-business-primary); outline-offset: 1px; background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 35%, transparent); }
+.sb-chat-resize-x { top: 0; bottom: 0; left: -3px; width: 6px; cursor: col-resize; }
+.sb-chat-resize-y { top: -3px; right: 0; left: 0; height: 6px; cursor: row-resize; }
+.sb-activity { position: absolute; top: 10px; left: 50%; z-index: 12; display: flex; gap: 6px; align-items: center; box-sizing: border-box; max-width: calc(100% - 24px); padding: 4px 12px; color: var(--dsw-alias-tooltip-label); font: var(--dsw-font-xxs-12); white-space: nowrap; pointer-events: none; user-select: none; background: var(--dsw-alias-tooltip-bg); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 999px; transform: translateX(-50%); }
 .sb-activity-idle { visibility: hidden; opacity: 0; }
 .sb-spinner { flex: 0 0 auto; width: 10px; height: 10px; border: 1.5px solid color-mix(in srgb, currentColor 28%, transparent); border-top-color: currentColor; border-radius: 50%; animation: sb-spin 0.8s linear infinite; }
 .sb-title-icon { flex: 0 0 auto; margin-right: 4px; }
@@ -361,8 +391,9 @@ window.__ModuleLoader__.load({
 :global(html:has([data-dockkit-pointer])) .sb-webview { pointer-events: none; }
 @keyframes sb-progress-slide { from { transform: translateX(-120%); } to { transform: translateX(400%); } }
 @keyframes sb-spin { to { transform: rotate(360deg); } }
+@keyframes sb-chat-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .sb-progress::after, .sb-spinner { animation: none; }
+  .sb-progress::after, .sb-spinner, .sb-chat { animation: none; }
   .sb-progress::after { width: 100%; opacity: 0.65; }
 }
 `
@@ -406,17 +437,17 @@ window.__ModuleLoader__.load({
     function normalizeSettings(value) {
       const source = isRecord(value) ? value : {}
       const defaults = isRecord(source.defaults) ? source.defaults : {}
-      const rail = isRecord(source.rail) ? source.rail : {}
+      const chat = isRecord(source.chat) ? source.chat : {}
       const size = screenResolution()
       return {
         defaults: normalizeView(defaults, { mode: 'normal', width: size.width, height: size.height, scale: 'fit' }),
         // False until a size is chosen in the toolbar or by a tool: until then new tabs follow the display.
         sizePicked: source.sizePicked === true,
-        rail: {
-          enabled: rail.enabled !== false,
-          collapsed: rail.collapsed === true,
-          width: clamp(int(rail.width, 420), 280, 760),
-          collapsedWidth: clamp(int(rail.collapsedWidth, 300), 240, 760),
+        chat: {
+          enabled: chat.enabled !== false,
+          expanded: chat.expanded === true,
+          width: clamp(int(chat.width, 420), CHAT_MIN_WIDTH, CHAT_MAX_WIDTH),
+          height: clamp(int(chat.height, 560), CHAT_MIN_HEIGHT, CHAT_MAX_HEIGHT),
         },
       }
     }
@@ -427,7 +458,7 @@ window.__ModuleLoader__.load({
 
     /**
      * Process-wide settings: defaults for new tabs, whether their size was chosen, and the
-     * fullscreen session rail.
+     * fullscreen chat card.
      */
     function createSettings() {
       const store = createStore(loadSettings())
@@ -2015,6 +2046,19 @@ window.__ModuleLoader__.load({
         if (cmd.captures === true && element !== undefined) info.captures = await page.captureReport()
         info.dom = diagnoseDom(this.tabId)
         info.mainComposer = diagnoseMainComposer()
+        // Development probe: the box and computed layout of what a CSS selector matches, to judge a layout without seeing it.
+        if (typeof cmd.dom === 'string' && cmd.dom.length < 200) {
+          info.domProbe = [...document.querySelectorAll(cmd.dom)].slice(0, 6).map((node) => {
+            const rect = node.getBoundingClientRect()
+            const style = getComputedStyle(node)
+            return {
+              what: node.tagName.toLowerCase() + (node.className && typeof node.className === 'string' ? '.' + node.className.split(' ').slice(0, 3).join('.') : '') + [...node.attributes].filter((attribute) => attribute.name.startsWith('data-')).map((attribute) => `[${attribute.name}=${attribute.value.slice(0, 40)}]`).join(''),
+              rect: { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) },
+              display: style.display, position: style.position, visibility: style.visibility, height: style.height, flex: style.flex, overflow: style.overflow, children: node.children.length,
+              text: (node.textContent ?? '').trim().slice(0, 60),
+            }
+          })
+        }
         return info
       }
 
@@ -2034,7 +2078,7 @@ window.__ModuleLoader__.load({
       if (ms > 0) await delay(Math.min(10000, ms))
     }
 
-    /** Layout of one tab's chrome, page and session rail; development diagnostics. */
+    /** Layout of one tab's chrome, page and chat card; development diagnostics. */
     function diagnoseDom(tabId) {
       const rectOf = (node) => {
         if (node == null) return null
@@ -2043,25 +2087,31 @@ window.__ModuleLoader__.load({
       }
       const root = document.querySelector(`[data-side-browser-tab="${tabId}"]`)
       if (root === null) return { mounted: false }
-      const rail = root.querySelector('[data-side-browser-rail]')
-      const conversation = rail?.querySelector('[data-conversation-content]') ?? null
-      const seat = rail?.querySelector('[data-composer-seat]') ?? null
+      const chat = root.querySelector('[data-side-browser-chat]')
+      const conversation = chat?.querySelector('[data-conversation-content]') ?? null
+      const seat = chat?.querySelector('[data-composer-seat]') ?? null
       const editor = seat?.querySelector('textarea, [contenteditable="true"], [role="textbox"]') ?? null
-      const scroll = rail?.querySelector('[data-conversation-scroll]')
+      const scroll = chat?.querySelector('[data-conversation-scroll]')
       const blocks = scroll === null || scroll === undefined ? [] : [...scroll.children].filter((child) => !child.hasAttribute('data-composer-seat'))
+      // Slot outlets and the hero frame layer are `display: contents` (zero box); the transcript is the view area inside them.
+      const view = scroll?.querySelector('[data-slot="conversation.session"] > *') ?? null
       return {
         mounted: true,
         mode: root.dataset.sideBrowserMode,
         root: rectOf(root),
         stage: rectOf(root.querySelector('[data-side-browser-stage]')),
         viewport: rectOf(root.querySelector('.sb-viewport')),
-        rail: rail == null ? null : { state: rail.dataset.sideBrowserRail, rect: rectOf(rail) },
+        chat: chat == null ? null : {
+          state: chat.dataset.sideBrowserChat, rect: rectOf(chat), status: chat.querySelector('.sb-chat-status')?.textContent ?? null,
+          resizers: [...chat.querySelectorAll('.sb-chat-resize')].map((node) => ({ axis: node.className.includes('-x') ? 'x' : 'y', now: node.getAttribute('aria-valuenow'), min: node.getAttribute('aria-valuemin'), max: node.getAttribute('aria-valuemax') })),
+        },
         conversation: conversation === null ? null : { variant: conversation.dataset.conversationVariant, rect: rectOf(conversation) },
         composerSeat: rectOf(seat),
         editor: editor === null ? 'no editor inside the composer seat' : rectOf(editor),
         transcript: scroll == null ? null : {
           blocks: blocks.length, scroll: rectOf(scroll),
           shows: blocks.map((child) => `${child.getBoundingClientRect().height > 0 ? 'shown' : 'zero-height'}/${getComputedStyle(child).display}`),
+          view: rectOf(view),
         },
         broken: [...root.querySelectorAll('[data-plugin-error], [data-factory-error], [data-entry-error]')].map((node) => node.outerHTML.slice(0, 240)),
         // The toolbar and device row, to judge the layout without seeing it.
@@ -2297,13 +2347,13 @@ window.__ModuleLoader__.load({
                 sidebarRight.enterFullscreen()
               } else sidebarRight.exitFullscreen()
             }
-            if (isRecord(cmd.rail)) settings.update((current) => ({ ...current, rail: { ...current.rail, ...cmd.rail } }))
+            if (isRecord(cmd.chat)) settings.update((current) => ({ ...current, chat: { ...current.chat, ...cmd.chat } }))
             if (isRecord(cmd.defaults)) settings.update((current) => ({ ...current, defaults: { ...current.defaults, ...cmd.defaults } }))
             if (typeof cmd.sizePicked === 'boolean') settings.update({ sizePicked: cmd.sizePicked })
             if (typeof cmd.expanded === 'boolean' && sidebarRight.isExpanded() !== cmd.expanded) sidebarRight.toggleExpanded()
             await delay(700)
             const preferences = settings.getSnapshot()
-            return { fullscreen: sidebarRight.isFullscreen(), expanded: sidebarRight.isExpanded(), rail: preferences.rail, defaults: currentDefaults(settings), sizePicked: preferences.sizePicked }
+            return { fullscreen: sidebarRight.isFullscreen(), expanded: sidebarRight.isExpanded(), chat: preferences.chat, defaults: currentDefaults(settings), sizePicked: preferences.sizePicked }
           }
           if (type === 'tabs') {
             const action = cmd.action ?? 'list'
@@ -2489,8 +2539,6 @@ window.__ModuleLoader__.load({
       reload: ['M13 8a5 5 0 1 1-1.6-3.7', 'M13.2 2.6v2.8h-2.8'],
       external: ['M6.5 3.5h6v6', 'M12.5 3.5l-9 9'],
       plus: ['M8 3.2v9.6', 'M3.2 8h9.6'],
-      expand: ['M9.5 2.5h4v4', 'M6.5 13.5h-4v-4', 'M13.2 2.8 9.2 6.8', 'M2.8 13.2l4-4'],
-      collapse: ['M13.5 6.5h-4v-4', 'M2.5 9.5h4v4', 'M9.8 2.8 13.2 6.2', 'M6.2 13.2 2.8 9.8'],
       panel: ['M1.75 4.25a2 2 0 0 1 2-2h8.5a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-8.5a2 2 0 0 1-2-2z', 'M10.25 2.25v11.5'],
       chevronDown: 'M4 6.2l4 4 4-4',
       chevronUp: 'M4 9.8l4-4 4 4',
@@ -2528,10 +2576,11 @@ window.__ModuleLoader__.load({
       }, anchor, shown ? h('span', { id, role: 'tooltip', className: 'sb-tooltip' }, label) : null)
     }
 
-    function ToolButton({ label, onPress, active, disabled, onClick, children, width, tip = 'center' }) {
+    function ToolButton({ label, onPress, active, disabled, onClick, children, width, tip = 'center', expanded, controls }) {
       const button = h('button', {
         type: 'button', className: 'sb-tool', 'aria-label': label,
         'aria-pressed': onPress, 'data-active': active === true ? 'true' : undefined, disabled: disabled === true, onClick, style: width === undefined ? undefined : { width },
+        'aria-expanded': expanded, 'aria-controls': controls,
       }, children)
       return h(Tooltip, { label, align: tip, disabled: disabled === true }, button)
     }
@@ -2592,24 +2641,35 @@ window.__ModuleLoader__.load({
       ]
     }
 
-    /** The current session's Conversation, as the fullscreen rail shows it. */
+    /** The current session's Conversation, as the unfolded chat card shows it. */
     function FixedChatView(props) {
       return props.renderSlot('conversation.session', { view: 'chat' })
     }
 
-    /** Collapsed rail: the factory's own views seat renders nothing, leaving its composer mounted. */
+    /** Folded chat card: the factory's own views seat renders nothing, leaving its composer mounted. */
     function NoChatView() {
+      return null
+    }
+
+    /** What the session is doing, shown in the chat card's head while its transcript is folded away. */
+    function ChatStatus({ session, t }) {
+      if (session.running === true) {
+        return h('span', { className: 'sb-chat-status', role: 'status' }, h('span', { className: 'sb-spinner', 'aria-hidden': 'true' }), t('chat.running'))
+      }
+      const failure = typeof session.lastAgentError === 'string' && session.lastAgentError !== '' ? session.lastAgentError : undefined
+      if (session.promptError != null) return h('span', { className: 'sb-chat-status', 'data-tone': 'error', role: 'status' }, t('chat.sendFailed'))
+      if (failure !== undefined) return h('span', { className: 'sb-chat-status', 'data-tone': 'error', role: 'status', title: failure }, t('chat.failed'))
       return null
     }
 
     /**
      * DSH's ComposerContentEditable binds its single Lexical editor to the latest mounted
-     * occurrence. The fullscreen rail mounts a second occurrence; when that occurrence
+     * occurrence. The chat card mounts a second occurrence; when that occurrence
      * unmounts its cleanup calls editor.setRootElement(null), leaving the main composer
      * accepting DOM text that never reaches editor state (hint stays visible, Send sees an
-     * empty draft). Put the same editor back on the main composer after the rail is gone.
+     * empty draft). Put the same editor back on the main composer after the card is gone.
      * @param {string} sessionId - the session whose main composer should own the editor again.
-     * @param {any} [editor] - the editor captured from the rail before it unmounted.
+     * @param {any} [editor] - the editor captured from the card before it unmounted.
      * @returns {boolean} whether a detached main composer was rebound.
      */
     function restoreMainComposer(sessionId, editor) {
@@ -2639,11 +2699,11 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * The session's shared Conversation content for the fullscreen rail: the input
-     * box, plus the transcript unless the rail is collapsed. It mounts only while
-     * the rail is shown, so an ordinary Browser tab never carries a second copy.
+     * The session's shared Conversation content for the fullscreen chat card: the input
+     * box, plus the transcript unless the card is folded. It mounts only while the card
+     * is shown, so an ordinary Browser tab never carries a second copy.
      */
-    function RailConversation({ useSession, useConversation, useSessions, sessionId, renderFactorySlot, openWorkspace, collapsed }) {
+    function ChatConversation({ useSession, useConversation, useSessions, sessionId, renderFactorySlot, openWorkspace, collapsed }) {
       const session = useSession((value) => value)
       const conversation = useConversation((value) => value)
       const summaryBlank = useSessions((value) => value.byId[sessionId]?.blank)
@@ -2656,6 +2716,128 @@ window.__ModuleLoader__.load({
       return renderFactorySlot('conversation.content', { variant: 'embedded', phase, hero, onWorkspaceSelected: openWorkspace }, { slots: { views: collapsed ? NoChatView : FixedChatView } })
     }
 
+    /** Chat cards mounted in this window: a restore queued by one leaving must not undo the editor of one taking its place. */
+    let chatCards = 0
+
+    /**
+     * The fullscreen chat card: the current session's status and input box over the
+     * bottom-right corner of the page, and the transcript above them once unfolded. It
+     * mounts only while fullscreen with the card enabled. Its left edge sets the width and,
+     * once unfolded, its top edge the height; both are remembered for the window.
+     * @param {{
+     *   useSession: Function, useConversation: Function, useSessions: Function, sessionId: string,
+     *   renderFactorySlot: Function, openWorkspace: Function, settings: any, t: Function,
+     *   stage: { current: Element | null },
+     * }} props
+     */
+    function ChatCard({ useSession, useConversation, useSessions, sessionId, renderFactorySlot, openWorkspace, settings, t, stage }) {
+      const session = useSession((value) => value)
+      const { expanded, width, height } = useSyncExternalStore(settings.subscribe, settings.getSnapshot, settings.getSnapshot).chat
+      const bodyRef = useRef(null)
+      const bodyId = useId()
+      const [unread, setUnread] = useState(false)
+      const running = session.running === true
+      const wasRunning = useRef(running)
+
+      // The card mounts a second Conversation occurrence over the same Lexical editor.
+      // Capture that editor, and give it back to the main composer once no card shows.
+      useLayoutEffect(() => {
+        chatCards += 1
+        const editor = bodyRef.current?.querySelector('[data-composer-input]')?.__lexicalEditor
+        return () => {
+          chatCards -= 1
+          queueMicrotask(() => { if (chatCards === 0) restoreMainComposer(sessionId, editor) })
+        }
+      }, [sessionId])
+
+      // A turn that starts while the card is folded is one just sent from here: unfold so the
+      // reply shows. A turn that ends while it is folded leaves a mark until the transcript is read.
+      useEffect(() => {
+        if (running === wasRunning.current) return
+        wasRunning.current = running
+        if (expanded) return
+        if (running) settings.update((current) => ({ ...current, chat: { ...current.chat, expanded: true } }))
+        else setUnread(true)
+      }, [running, expanded, settings])
+      useEffect(() => { if (expanded) setUnread(false) }, [expanded])
+
+      const setChat = (change) => { settings.update((current) => ({ ...current, chat: { ...current.chat, ...change } })) }
+      /** The room the page area leaves the card on one axis, within the card's own range. */
+      const limitsOf = (axis) => {
+        const area = stage.current
+        const room = Math.round(axis === 'x' ? area?.clientWidth ?? 0 : area?.clientHeight ?? 0) - CHAT_INSET * 2
+        const [min, max] = axis === 'x' ? [CHAT_MIN_WIDTH, CHAT_MAX_WIDTH] : [CHAT_MIN_HEIGHT, CHAT_MAX_HEIGHT]
+        return { min, max: Math.max(min, Math.min(max, room > 0 ? room : max)) }
+      }
+      // Either edge grows the card toward the pointer: the left one makes it wider, the top one taller.
+      const startResize = (axis, event) => {
+        event.preventDefault()
+        const handle = event.currentTarget
+        const { min, max } = limitsOf(axis)
+        const key = axis === 'x' ? 'width' : 'height'
+        const from = axis === 'x' ? width : height
+        const start = axis === 'x' ? event.clientX : event.clientY
+        handle.setPointerCapture(event.pointerId)
+        handle.dataset.active = 'true'
+        const move = (moved) => { setChat({ [key]: clamp(from + (start - (axis === 'x' ? moved.clientX : moved.clientY)), min, max) }) }
+        const end = () => {
+          delete handle.dataset.active
+          handle.removeEventListener('pointermove', move)
+          handle.removeEventListener('pointerup', end)
+          handle.removeEventListener('pointercancel', end)
+        }
+        handle.addEventListener('pointermove', move)
+        handle.addEventListener('pointerup', end)
+        handle.addEventListener('pointercancel', end)
+      }
+      const nudge = (axis, event) => {
+        const { min, max } = limitsOf(axis)
+        const key = axis === 'x' ? 'width' : 'height'
+        const from = axis === 'x' ? width : height
+        const step = event.shiftKey ? 40 : 16
+        const grow = axis === 'x' ? 'ArrowLeft' : 'ArrowUp'
+        const shrink = axis === 'x' ? 'ArrowRight' : 'ArrowDown'
+        let next
+        if (event.key === grow) next = from + step
+        else if (event.key === shrink) next = from - step
+        else if (event.key === 'Home') next = min
+        else if (event.key === 'End') next = max
+        else return
+        event.preventDefault()
+        setChat({ [key]: clamp(next, min, max) })
+      }
+      const resizer = (axis) => {
+        const { min, max } = limitsOf(axis)
+        const label = t(axis === 'x' ? 'chat.resize.width' : 'chat.resize.height')
+        return h('div', {
+          className: `sb-chat-resize sb-chat-resize-${axis}`, role: 'separator', 'aria-orientation': axis === 'x' ? 'vertical' : 'horizontal',
+          'aria-label': label, title: label, 'aria-valuemin': min, 'aria-valuemax': max, 'aria-valuenow': axis === 'x' ? width : height,
+          tabIndex: 0, onPointerDown: (event) => { startResize(axis, event) }, onKeyDown: (event) => { nudge(axis, event) },
+        })
+      }
+
+      const expandLabel = unread && !expanded ? `${t('chat.expand')} · ${t('chat.unread')}` : expanded ? t('chat.collapse') : t('chat.expand')
+      return h('section', {
+        className: expanded ? 'sb-chat sb-chat-expanded' : 'sb-chat', 'data-side-browser-chat': expanded ? 'expanded' : 'collapsed',
+        'aria-label': t('chat.title'), style: { width: `${width}px`, '--sb-chat-height': `${height}px` },
+      },
+        h('div', { className: 'sb-chat-head' },
+          h('span', { className: 'sb-chat-title' }, t('chat.title')),
+          h(ChatStatus, { session, t }),
+          h(ToolButton, {
+            label: expandLabel, tip: 'end', expanded, controls: bodyId,
+            onClick: () => { setChat({ expanded: !expanded }) },
+          }, Icon(expanded ? PATHS.chevronDown : PATHS.chevronUp),
+            unread && !expanded ? h('span', { key: 'unread', className: 'sb-chat-unread', 'aria-hidden': 'true' }) : null),
+          h(ToolButton, { label: t('chat.hide'), tip: 'end', onClick: () => { setChat({ enabled: false }) } }, Icon(PATHS.close)),
+        ),
+        h('div', { className: 'sb-chat-body', id: bodyId, ref: bodyRef },
+          h(ChatConversation, { useSession, useConversation, useSessions, sessionId, renderFactorySlot, openWorkspace, collapsed: !expanded })),
+        resizer('x'),
+        expanded ? resizer('y') : null,
+      )
+    }
+
     const EMPTY_STATE = { frame: emptyFrame(), restoreTarget: undefined, addressFailure: undefined, addressRevision: 0, mode: 'normal', viewport: { width: 0, height: 0, scale: 'fit' }, scale: 1, metrics: undefined, automatable: false }
     /** The command currently running in this window, shown as progress in that session's browser. */
     const commandActivity = createStore({ running: 0, sessionId: undefined, type: undefined })
@@ -2663,7 +2845,7 @@ window.__ModuleLoader__.load({
     function BrowserBody(props) {
       const {
         useTabInfo, useBrowserState, controllerOf, mount, loadUrl, restore, goBack, goForward, reload, setView, setVisible, newTab, report,
-        settings, sidebarRight, renderFactorySlot, openWorkspace, t,
+        settings, renderFactorySlot, openWorkspace, t,
         useSession, useConversation, useSessions, sessionId,
       } = props
       const { tab, sidebar, panel } = useTabInfo()
@@ -2682,9 +2864,6 @@ window.__ModuleLoader__.load({
       const noticeId = useId()
       const [mountEpoch, setMountEpoch] = useState(0)
       const stageRef = useRef(null)
-      const railBodyRef = useRef(null)
-      const railEditorRef = useRef(undefined)
-      const railActiveRef = useRef(false)
       useLayoutEffect(() => {
         const hide = mount({
           tabId: tab.id, signal: tab.signal, viewportId, initialUrl: initialUrl.current,
@@ -2708,54 +2887,15 @@ window.__ModuleLoader__.load({
       const [draft, setDraft] = useAddressDraft(target?.url ?? initialUrl.current, state.addressRevision)
       const free = state.mode === 'free'
       const fullscreen = sidebar.fullscreen === true && panel.isFloating !== true
-      const railOn = fullscreen && preferences.rail.enabled
-      const railWidth = preferences.rail.collapsed ? preferences.rail.collapsedWidth : preferences.rail.width
+      const chatOn = fullscreen && preferences.chat.enabled
       const metrics = state.metrics
       const presetIndex = PRESETS.findIndex(([, width, height]) => width === state.viewport.width && height === state.viewport.height)
 
-      // The rail mounts a second Conversation occurrence over the same Lexical editor.
-      // Capture that editor and rebind the main composer after the rail unmounts.
+      // While no chat card shows, a main composer left detached by an earlier hot reload gets its editor back;
+      // the card itself hands the editor back when it unmounts.
       useLayoutEffect(() => {
-        if (!railOn) {
-          restoreMainComposer(sessionId)
-          return
-        }
-        railActiveRef.current = true
-        const embedded = railBodyRef.current?.querySelector('[data-composer-input]')
-        if (embedded?.__lexicalEditor != null) railEditorRef.current = embedded.__lexicalEditor
-        return () => {
-          railActiveRef.current = false
-          const editor = railEditorRef.current
-          railEditorRef.current = undefined
-          queueMicrotask(() => {
-            if (railActiveRef.current) return
-            restoreMainComposer(sessionId, editor)
-          })
-        }
-      }, [railOn, sessionId, tab.id])
-
-      // The session kit arrives as cached selector hooks, so the rail can call them in its own component.
-      const rail = { useSession, useConversation, useSessions, sessionId, renderFactorySlot, openWorkspace }
-
-      const startResize = (event) => {
-        event.preventDefault()
-        const handle = event.currentTarget
-        const from = railWidth
-        const startX = event.clientX
-        handle.setPointerCapture(event.pointerId)
-        const move = (moved) => {
-          const width = clamp(from + (startX - moved.clientX), preferences.rail.collapsed ? 240 : 280, 760)
-          settings.update((current) => ({ ...current, rail: { ...current.rail, [current.rail.collapsed ? 'collapsedWidth' : 'width']: width } }))
-        }
-        const end = () => {
-          handle.removeEventListener('pointermove', move)
-          handle.removeEventListener('pointerup', end)
-          handle.removeEventListener('pointercancel', end)
-        }
-        handle.addEventListener('pointermove', move)
-        handle.addEventListener('pointerup', end)
-        handle.addEventListener('pointercancel', end)
-      }
+        if (!chatOn) restoreMainComposer(sessionId)
+      }, [chatOn, sessionId, tab.id])
 
       return h('div', {
         className: 'sb-root', 'data-side-browser': '', 'data-side-browser-mode': state.mode, 'data-side-browser-tab': tab.id,
@@ -2792,8 +2932,8 @@ window.__ModuleLoader__.load({
             onClick: unknown || target === undefined ? undefined : () => { window.open(target.url, '_blank', 'noopener,noreferrer') },
           }, Icon(PATHS.external, 14)),
           fullscreen ? h(ToolButton, {
-            key: 'rail', label: railOn ? t('rail.hide') : t('rail.show'), tip: 'end', active: railOn,
-            onClick: () => { settings.update((current) => ({ ...current, rail: { ...current.rail, enabled: !current.rail.enabled } })) },
+            key: 'chat', label: chatOn ? t('chat.hide') : t('chat.show'), tip: 'end', active: chatOn,
+            onClick: () => { settings.update((current) => ({ ...current, chat: { ...current.chat, enabled: !current.chat.enabled } })) },
           }, Icon(PATHS.panel)) : null,
           h(ToolButton, { label: t('newTab'), tip: 'end', onClick: () => { newTab() } }, Icon(PATHS.plus)),
         ),
@@ -2840,7 +2980,7 @@ window.__ModuleLoader__.load({
         frame.error !== undefined ? h('div', { className: 'sb-notice', role: 'status' }, frame.error.code !== undefined && frame.error.description !== undefined
           ? t('load.failed.detail', { code: String(frame.error.code), description: frame.error.description })
           : t('load.failed')) : null,
-        h('div', { className: 'sb-main', style: { '--sb-rail-width': railOn ? `${railWidth}px` : '0px' } },
+        h('div', { className: 'sb-main' },
           h('div', {
             className: commandBusy ? 'sb-activity' : 'sb-activity sb-activity-idle', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true',
             'data-command-type': commandBusy ? activity.type : undefined,
@@ -2859,46 +2999,13 @@ window.__ModuleLoader__.load({
             ) : null,
             state.restoreTarget === undefined && (target === undefined || frame.loading) && frame.error === undefined
               ? h('div', { className: 'sb-placeholder' }, h('div', { className: 'sb-start' }, t(target === undefined ? 'start' : 'loading'))) : null,
-            free ? h('div', { className: 'sb-badge', title: t('size.hint', { w: state.viewport.width, h: state.viewport.height }) },
+            free ? h('div', { className: chatOn ? 'sb-badge sb-badge-left' : 'sb-badge', title: t('size.hint', { w: state.viewport.width, h: state.viewport.height }) },
               metrics === undefined
                 ? t('size.pending')
                 : t('size.badge', { w: metrics.innerWidth, h: metrics.innerHeight, scale: Math.round(state.scale * 100) })) : null,
           ),
-          railOn ? h('div', {
-            className: 'sb-rail', style: { width: `${railWidth}px` }, 'data-side-browser-rail': preferences.rail.collapsed ? 'collapsed' : 'expanded',
-          },
-            h('div', { className: 'sb-rail-head' },
-              h('span', { className: 'sb-rail-title' }, t('rail.title')),
-              h(ToolButton, {
-                label: preferences.rail.collapsed ? t('rail.expand') : t('rail.collapse'),
-                tip: 'end',
-                onClick: () => { settings.update((current) => ({ ...current, rail: { ...current.rail, collapsed: !current.rail.collapsed } })) },
-              }, Icon(preferences.rail.collapsed ? PATHS.chevronDown : PATHS.chevronUp)),
-              h(ToolButton, {
-                label: t('rail.hide'),
-                tip: 'end',
-                onClick: () => { settings.update((current) => ({ ...current, rail: { ...current.rail, enabled: false } })) },
-              }, Icon(PATHS.close)),
-            ),
-            h('div', { className: 'sb-rail-body', ref: railBodyRef }, h(RailConversation, { ...rail, collapsed: preferences.rail.collapsed })),
-            h('div', {
-              className: 'sb-rail-resizer', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': t('rail.resizer'),
-              title: t('rail.resizer'),
-              'aria-valuemin': preferences.rail.collapsed ? 240 : 280, 'aria-valuemax': 760, 'aria-valuenow': Math.round(railWidth),
-              tabIndex: 0, onPointerDown: startResize,
-              onKeyDown: (event) => {
-                const step = event.shiftKey ? 40 : 16
-                let width
-                if (event.key === 'ArrowLeft') width = railWidth + step
-                else if (event.key === 'ArrowRight') width = railWidth - step
-                else if (event.key === 'Home') width = preferences.rail.collapsed ? 240 : 280
-                else if (event.key === 'End') width = 760
-                else return
-                event.preventDefault()
-                settings.update((current) => ({ ...current, rail: { ...current.rail, [current.rail.collapsed ? 'collapsedWidth' : 'width']: clamp(width, current.rail.collapsed ? 240 : 280, 760) } }))
-              },
-            }),
-          ) : null,
+          // The session kit arrives as cached selector hooks, so the card can call them in its own component.
+          chatOn ? h(ChatCard, { useSession, useConversation, useSessions, sessionId, renderFactorySlot, openWorkspace, settings, t, stage: stageRef }) : null,
         ),
         unknown ? h('p', { className: 'sb-limit' }, t('address.unknown')) : null,
       )

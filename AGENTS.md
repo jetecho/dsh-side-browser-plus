@@ -10,14 +10,14 @@
 
 - **自由尺寸模式**：给页面设定分辨率（视口宽 × 高），页面按这个尺寸布局，再缩放显示。
 - **聊天控制**：会话里的助手用 11 个 `browser_*` 工具操作这个浏览器。
-- **全屏会话栏**：浏览器全屏时右侧显示当前会话的输入框，会话内容可收起 / 展开。
+- **全屏聊天浮窗**：浏览器全屏时页面右下角悬浮当前会话的状态和输入框，点一下展开会话内容。
 
 用户可见的行为写在 `README.md`。插件已在 DSH 0.3.0-rc.4（桌面版）里由用户实测：显示与操作正常。
 
 | 文件 | 作用 |
 | --- | --- |
 | `index.js` | Host 半：注册工具，维护「哪个窗口能驱动哪个会话」的命令队列，截图转成图片附件 |
-| `client.js` | Client 半（约 2900 行）：接管 `browser` 标签页类型、`<webview>` 载体、页面自动化、自由尺寸布局、会话栏、工具栏 |
+| `client.js` | Client 半（约 2900 行）：接管 `browser` 标签页类型、`<webview>` 载体、页面自动化、自由尺寸布局、聊天浮窗、工具栏 |
 | `cordis.patch.yml` | Loader 行（`id: side-browser`，配置项见 `index.js` 的 `Config`） |
 | `locale/zh.json`、`locale/en.json`、`icon.svg` | 插件页的名称、简介、图标 |
 | `scripts/` | 开发用：离线检查、mock 回归、在运行中的 DSH 里验收（见第 8 节） |
@@ -59,11 +59,11 @@
 6. 缩放方式四种：适应窗口（默认，不放大）、适合宽度、实际大小、固定百分比 5%–400%。缩放只影响显示，不影响页面坐标。▲
 7. 缩放状态下，点击位置按页面坐标正确映射（工具传的是页面坐标，不是屏幕坐标）。▲
 
-**全屏会话栏**
+**全屏聊天浮窗**（2026-12-23 起替代右侧会话栏；全屏按钮用 DSH 侧边栏自带的，插件不再提供）
 
-8. 全屏时右侧显示当前会话的输入栏，里面有可输入的编辑器。▲
-9. 会话内容可收起（只留输入框）/ 展开；整个会话栏可隐藏，工具栏的面板按钮能叫回来。▲
-10. 拖动会话栏左边缘调宽，收起和展开各记各的宽度；会话栏只在全屏且开启时挂载。
+8. 全屏时页面右下角悬浮着当前会话的输入框，里面有可输入的编辑器；卡片压在页面上，页面区域保持整个宽度。▲
+9. 折叠（默认）只有标题行和输入框，标题行显示聊天情况；点箭头展开会话内容，再点收回；整个浮窗可隐藏，工具栏的面板按钮能叫回来。▲
+10. 拖动卡片左边缘调宽，展开后拖上边缘调高；宽高各记各的；浮窗只在全屏且开启时挂载。会话从浮窗开始运行时自动展开；运行中收起后，本轮结束亮「有新内容」小点。
 11. 全屏时主区域的会话被盖住，同一时刻只有一个输入框可见，两处绑定同一份输入状态。
 
 **聊天控制**
@@ -94,7 +94,8 @@
 - **窗口不可见不影响输入**：已经布局的标签页照常收到鼠标 / 键盘事件，脚本也照常执行。
 - **没显示的标签页**（不是当前标签页，或所在会话不在屏幕上）的 `<webview>` 不参与布局（`offsetWidth` 为 0）。这时脚本、文字输入（`insertText`）、滚动可用，但**鼠标和按键事件不会送达页面**。`requireInput()` 会在这种情况下让点击 / 按键 / 带 `submit` 的输入明确失败。不要去掉这个检查，也不要改成合成事件。
 - **窗口不可见时，页面比元素晚一点才拿到新尺寸**：`settleViewport()` 等页面报告新尺寸后才让 `browser_viewport` 返回；等不到就在结果里加 `note`。
-- **新开标签页、全屏、右侧栏展开 / 收起是窗口级操作，会话栏和「最近一次设置」是进程级设置**：它们都作用于屏幕上的那个会话，与命令发给哪个会话无关。
+- **新开标签页、全屏、右侧栏展开 / 收起是窗口级操作，聊天浮窗和「最近一次设置」是进程级设置**：它们都作用于屏幕上的那个会话，与命令发给哪个会话无关。
+- **自由模式的默认尺寸跟随屏幕**：`settings.sizePicked` 为 false 时，新标签页的自由尺寸取 `screenResolution()`（`screen.width/height × devicePixelRatio`，设备像素），每次取用都重算；工具栏或 `browser_viewport` 一旦设定过宽高就记为已手选，之后沿用「最近一次设置」。不要把旧版写死的 1440 × 900 当默认值。
 - Electron 对 webview 的限制沿用内置浏览器：必须通过 `globalThis.dshDesktop.browser.acquire(workspace)` 取租约；guest 是沙盒，弹窗、下载、权限请求被拒，DSH 自己的端口被拦（5173 这类端口可以）。
 
 **自由尺寸**
@@ -107,7 +108,8 @@
 - cordis 规则：读取不在插件 `inject` 列表里的服务会抛 `cannot get property "x" without inject`。可选服务用 `ctx.get('x')`，或写进 `ctx.inject([...], scope => …)`。
 - `sidebarRightTabs.register({ kind: 'browser', priority: 'extension' })` 接管同一种类；卸载后内置实现恢复。`browser.new` 快捷键始终归内置实现。
 - 每个 `scope: 'session'` 的插槽组件（包括 `sidebar.right.pane.tab`）都收到 `useSession`、`sessionId`、`useConversation`、`useSessions`、`renderFactorySlot` 这些 props；它们是缓存过的闭包，可以在子组件里调用。
-- `conversation.content` 的 composer 在同一时刻只把一个 Lexical editor 绑定到最后一个挂载的实例。全屏会话栏挂载 embedded 实例会接管根节点；`restoreMainComposer()` 必须在会话栏卸载后把同一个 editor 重绑回本会话的 `main` composer，否则 DOM 里能输入但 editor 状态为空，hint 不消失、发送无效。插件热更新时若主 composer 已失联，该函数会从 React 组件属性找回同一 editor。
+- `conversation.content` 的 composer 在同一时刻只把一个 Lexical editor 绑定到最后一个挂载的实例。聊天浮窗（`ChatCard`）挂载 embedded 实例会接管根节点；`ChatCard` 卸载时的微任务会调 `restoreMainComposer()` 把同一个 editor 重绑回本会话的 `main` composer（模块级计数 `chatCards` 保证还有别的卡片挂着时不抢），否则 DOM 里能输入但 editor 状态为空，hint 不消失、发送无效。没有卡片挂着时 `BrowserBody` 也会调它，插件热更新时若主 composer 已失联，该函数会从 React 组件属性找回同一 editor。
+- `conversation.content` 的 `views` 本地插槽决定折叠：传返回 `null` 的组件就只剩输入框。插槽出口和 `conversation.hero.frame` 层都是 `display: contents`（零尺寸盒），量会话内容要量 `[data-slot="conversation.session"] > *`，`diagnoseDom().transcript.view` 就是它。
 - Host ↔ Client 用 `ctx.connection.rpc` 的自定义通道 `/side-browser`，只有 Owner 能调用；窗口长轮询领命令、再回传结果。
 - 注入到页面里的脚本（`SB_*`）靠 `toString()` 序列化后送进 guest，所以必须是自包含的函数，不能引用闭包变量。
 - `dsh-agent-instructions` 把会话的工作目录当作项目根来加载本文件（有 `.git` 时以它为根）。
@@ -121,13 +123,13 @@
 | constants | `NS`、`ID`、`KIND`、`CHANNEL`、`BUILD`（改这个文件时顺手更新）、尺寸上下限、超时 |
 | copy | `ZH` / `EN` 文案表，经 `ctx.locale` 使用 |
 | styles | `CSS`：全部类名带 `sb-` 前缀，颜色只用 `--dsw-*` 令牌 |
-| settings and saved addresses | 视图默认值、会话栏设置与每个会话的标签页地址/视图（`localStorage`） |
+| settings and saved addresses | 视图默认值（含 `sizePicked`、`screenResolution()` / `currentDefaults()`）、聊天浮窗设置与每个会话的标签页地址/视图（`localStorage`） |
 | scripts that run inside the guest page | `SB_SNAPSHOT`、`SB_SCROLL`、`SB_MATCH` 等 |
 | carriers | `ElectronPage`（真实输入、截图）和 `IframePage`（网页端回退，只能跑脚本） |
 | one tab | `TabController`：一个标签页的状态、布局、自动化、诊断 |
 | one session's tabs | `createSessionTabs`：标签页集合、`face`（插槽拿到的对象）、`command(cmd)` 命令分发 |
 | command channel | 长轮询循环、看门狗、`run(command)` |
-| React | 工具栏、地址栏、`RailConversation`、`BrowserBody`、`BrowserTitle` |
+| React | 工具栏、地址栏、`ChatCard`（浮窗：状态行、展开、拖拽）、`ChatConversation`、`BrowserBody`、`BrowserTitle` |
 | plugin entry | `inject`、`apply(ctx)`：登记资源、注册标签页类型和两个插槽 |
 
 `index.js`：`Bridge`（`handle` / `poll` / `result` / `send` / `window` / `pick`）、`createTools`（11 个工具定义）、`apply`（登记通道、注册工具、提供 `sideBrowser` 服务）。
@@ -153,7 +155,7 @@
 
 1. **主题令牌。** 现有 20 处引用的不是 `--dsw-alias-*`（`--dsw-font-xxs-12`、`--dsw-font-xs-13`、`--dsw-font-xxxs-11`、`--dsw-radius-sm`），另有一处写死的阴影色。DSH 自带的侧边栏插件也在用这些非别名令牌，所以优先级不高；以 `cordis_inspect` 的 `Theme` 清单为准，有别名就换。
 2. **样式注入方式。** `installStyle()` 往 `document.head` 追加一个 `<style>`。规范建议把样式作为 React 元素渲染在组件里，卸载时随组件移除。
-3. **会话栏的「收起」。** 现在靠 CSS 隐藏 `conversation.content` 渲染出来的内部节点（`[data-conversation-scroll] > :not([data-composer-seat])`），依赖另一个包的 DOM 结构。改用工厂参数或插槽实现；确认没有官方途径时，保留现状，但把依赖的选择器收到最少，并在代码旁写明原因。同理还有借用自内置浏览器的那条 `[data-dockkit-pointer]` 规则。
+3. **浮窗的「折叠」。** 已改为工厂的 `views` 本地插槽（`NoChatView` 返回 `null`），不再靠 CSS 隐藏内部节点。仅诊断 `diagnoseDom()` 还读 `[data-conversation-scroll]`、`[data-composer-seat]`、`[data-slot="conversation.session"]`，只用于验收脚本，不影响行为。借用自内置浏览器的那条 `[data-dockkit-pointer]` 规则保留。
 4. **控件。** `ToolButton`、`NumberField`、地址栏是手写的。对照 primitives 的 `src/*.tsx` 和 `*.module.css`（只读源码，**不得 `require`**）补齐 `aria-*`、键盘操作、焦点顺序、禁用态和 Tooltip 的行为；类名保持 `sb-` 前缀。
 5. **反馈。** 导航中、命令执行中这类等待要有可见的反馈（`practices.md`：用户在等的长操作要显示进度）。
 6. **文案。** 已经全部经过 `ctx.locale`；词典只有 zh / en。按需要补其它语言，并确认其它语言能回退到英文；英文界面用句首大写（sentence case）。
@@ -197,10 +199,10 @@
 | --- | --- | --- |
 | `node scripts/check.mjs` | 语法、清单与导出、展示元数据、图标，然后在两种载体下跑 mock 回归；末尾的 NOTES 列出合规相关的计数 | 不碰 |
 | `node scripts/harness.mjs [--web]` | 把 `client.js` 装进一个假的 DSH 窗口，检查注册、拒绝路径、视图状态、资源释放 | 不碰 |
-| `node scripts/acceptance.mjs` | 在运行中的 DSH 里逐条验收第 4 节（35 步）；默认在屏幕上的会话里开一个自己的标签页来测，结束后关掉并还原右侧栏、全屏、会话栏和「最近一次设置」 | 碰（见下） |
+| `node scripts/acceptance.mjs` | 在运行中的 DSH 里逐条验收第 4 节（35 步）；默认在屏幕上的会话里开一个自己的标签页来测，结束后关掉并还原右侧栏、全屏、聊天浮窗和「最近一次设置」 | 碰（见下） |
 | `node scripts/host.mjs "<脚本>"` | 在 DSH 的 Host 里跑一段 `async (ctx) => { … }`，用来查状态或做一次性的检查 | 取决于脚本 |
 
-`acceptance.mjs` 的选项：`--list` 只读地列出窗口、会话、标签页和诊断；`--current` 用当前标签页而不是自己开一个（要求它在屏幕上且右侧栏展开，否则需要 `--force`）；`--session ID` 指定会话；`--skip a,b` 按关键词跳过步骤；`--keep` 不还原。需要屏幕的步骤（新开标签页、全屏会话栏、截图）在后台会话上会标成 SKIP，不算失败。
+`acceptance.mjs` 的选项：`--list` 只读地列出窗口、会话、标签页和诊断；`--current` 用当前标签页而不是自己开一个（要求它在屏幕上且右侧栏展开，否则需要 `--force`）；`--session ID` 指定会话；`--skip a,b` 按关键词跳过步骤；`--keep` 不还原。需要屏幕的步骤（新开标签页、全屏聊天浮窗、截图）在后台会话上会标成 SKIP，不算失败。它走 Inspector（127.0.0.1:9230），Inspector 由「Developer tools」套件提供，在插件页被停用时脚本会在第一步报 `does not answer`——这是 profile 的状态，不要擅自改回去，问用户。
 
 **什么时候跑验收**：在你自己的会话处于屏幕上时跑。验收默认在屏幕上的会话里开自己的标签页，用户正看着你时就是这样；它开合的是自己的标签页，不动已有的标签页。窗口可见时，截图那一步验证的是成功路径；窗口不可见时验证的是快速失败。两种都算通过，输出里写明是哪一种。
 
@@ -223,7 +225,7 @@
 - `fullPage` 整页截图。
 - 网页端（非桌面应用）的 iframe 回退：只过了 mock，没在真实网页里跑过。
 - 浅色 / 深色主题下的实际观感；390 px 窄面板下的布局。
-- 有真实对话内容时会话栏的收起 / 展开效果（只在一条消息的会话上看过）。
+- 全屏聊天浮窗在真实对话下的观感：折叠高度、长会话展开后的滚动、浅色 / 深色主题下的卡片阴影；390 px 窄面板下浮窗的最大宽度。
 
 ## 9. 不要做的事
 

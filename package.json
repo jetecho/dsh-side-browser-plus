@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Replaces the Sidebar Browser: free-size viewport mode, chat-driven browser tools, and a session rail beside the fullscreen page",
+  "description": "Replaces the Sidebar Browser: free-size viewport mode, chat-driven browser tools, and a floating chat card over the fullscreen page",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",

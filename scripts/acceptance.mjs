@@ -10,14 +10,14 @@
 //   --list        only report what is open (windows, Sessions, tabs, diagnostics); changes nothing
 //   --current     drive the browser tab that is in front instead of a tab of the script's own
 //   --force       with --current: run even when the starting state cannot be restored exactly
-//   --keep        leave the viewport, the Session rail and the tabs as the last step left them
+//   --keep        leave the viewport, the chat card and the tabs as the last step left them
 //   --session ID  test this Session instead of the one on screen
 //   --skip a,b    skip the steps whose label contains any of these words (case-insensitive),
-//                 e.g. --skip fullscreen,rail,screenshot
+//                 e.g. --skip fullscreen,chat,screenshot
 //
 // By default the script opens a tab of its own in the Session on screen, drives that, and closes
 // it: no tab that was already open is navigated or resized, and the right Sidebar, the fullscreen
-// state, the Session rail and the view new tabs start from go back to what they were. With
+// state, the chat card and the view new tabs start from go back to what they were. With
 // --current the tab in front is used and restored, which the script refuses unless that tab is
 // displayed and the right Sidebar is expanded. Steps that need a displayed tab are skipped, not
 // failed, for a Session in the background. The script never brings the DSH window to the front.
@@ -53,9 +53,9 @@ let tabId // its browser tab
 let openedByScript = false
 let previousActive // the tab that was in front before the script opened its own
 let changed = false
-let uiChanged = false // a fullscreen or rail step ran, so the window-level state needs restoring
+let uiChanged = false // a fullscreen or chat card step ran, so the window-level state needs restoring
 const initial = {} // the state to restore
-let initialRail
+let initialChat
 let initialFullscreen
 
 /**
@@ -191,10 +191,10 @@ async function restore() {
     if (others.length > 1 && others.find((tab) => tab.id === tabId)?.active !== true) await put(session, `show tab ${tabId} again`, { type: 'tabs', action: 'switch', tab: tabId })
   }
   // Last, because showing a tab expands the right Sidebar again: the right Sidebar, the fullscreen
-  // state, the Session rail and the view new tabs start from are window-level or process-wide.
+  // state, the chat card and the view new tabs start from are window-level or process-wide.
   const ui = { type: 'ui', expanded: initial.expanded, defaults: initial.defaults, sizePicked: initial.sizePicked }
-  if (uiChanged) Object.assign(ui, { fullscreen: initialFullscreen, rail: initialRail })
-  await put(session, `right Sidebar ${initial.expanded === true ? 'expanded' : 'collapsed'}, view for new tabs ${JSON.stringify(initial.defaults)}${uiChanged ? `, fullscreen=${initialFullscreen}, rail ${JSON.stringify(initialRail)}` : ''}`, ui)
+  if (uiChanged) Object.assign(ui, { fullscreen: initialFullscreen, chat: initialChat })
+  await put(session, `right Sidebar ${initial.expanded === true ? 'expanded' : 'collapsed'}, view for new tabs ${JSON.stringify(initial.defaults)}${uiChanged ? `, fullscreen=${initialFullscreen}, chat ${JSON.stringify(initialChat)}` : ''}`, ui)
 }
 
 try {
@@ -303,12 +303,12 @@ try {
   if (!force && (reported.tabVisible !== true || reported.expanded !== true) && !(ownTab || tabId === undefined)) throw new Error('stopped before changing anything')
 
   const state = await send(session, { type: 'ui' })
-  initialRail = state.rail
+  initialChat = state.chat
   initialFullscreen = state.fullscreen === true
   Object.assign(initial, { expanded: state.expanded === true, defaults: state.defaults, sizePicked: state.sizePicked })
   const tabState = ownTab ? 'a tab of its own' : `${initial.mode}${initial.mode === 'free' ? ` ${initial.viewport?.width}x${initial.viewport?.height} @${initial.viewport?.scale}` : ''} ${initial.url || 'no page'}`
   console.log(`\nSession ${session}${session === chosenSession ? '' : ' (on screen)'}, tab ${ownTab ? '(new)' : tabId}: ${tabState}`)
-  console.log(`Start: right Sidebar ${initial.expanded ? 'expanded' : 'collapsed'}, fullscreen=${initialFullscreen}, rail=${JSON.stringify(initialRail)}, view for new tabs=${JSON.stringify(initial.defaults)}\n`)
+  console.log(`Start: right Sidebar ${initial.expanded ? 'expanded' : 'collapsed'}, fullscreen=${initialFullscreen}, chat=${JSON.stringify(initialChat)}, view for new tabs=${JSON.stringify(initial.defaults)}\n`)
   changed = true
 
   if (openedByScript) {
@@ -537,41 +537,55 @@ try {
     return `${count} -> ${count + 1} -> ${count} tab(s)`
   })
 
-  // ── the Session rail beside the fullscreen page ──
-  await step('fullscreen shows the Session rail with the composer', async () => {
+  // ── the floating chat card over the fullscreen page ──
+  await step('fullscreen shows the chat card folded to the composer, over the page', async () => {
     needsScreen()
     uiChanged = true
-    const value = await send(session, { type: 'ui', fullscreen: true, rail: { enabled: true, collapsed: false } })
+    const value = await send(session, { type: 'ui', fullscreen: true, chat: { enabled: true, expanded: false } })
     expect(value.fullscreen === true, JSON.stringify(value))
     const dom = (await send(session, { type: 'diag' })).dom ?? {}
     expect(dom.mounted === true, 'the tab body is not mounted')
-    expect(dom.rail?.rect?.width > 0 && dom.rail.rect.height > 0, `rail ${JSON.stringify(dom.rail)}`)
+    expect(dom.chat?.state === 'collapsed' && dom.chat.rect.width > 0 && dom.chat.rect.height > 0, `chat card ${JSON.stringify(dom.chat)}`)
+    // The card floats: the page keeps the body's whole width, and the card sits inside the page area's bottom-right corner.
+    expect(dom.stage?.width === dom.root?.width, `the page area is ${dom.stage?.width} px wide inside a ${dom.root?.width} px body`)
+    const inside = dom.chat.rect.x >= dom.stage.x && dom.chat.rect.x + dom.chat.rect.width <= dom.stage.x + dom.stage.width
+      && dom.chat.rect.y >= dom.stage.y && dom.chat.rect.y + dom.chat.rect.height <= dom.stage.y + dom.stage.height
+    expect(inside, `card ${JSON.stringify(dom.chat.rect)} outside the page area ${JSON.stringify(dom.stage)}`)
+    const corner = dom.stage.x + dom.stage.width - (dom.chat.rect.x + dom.chat.rect.width) <= 16 && dom.stage.y + dom.stage.height - (dom.chat.rect.y + dom.chat.rect.height) <= 16
+    expect(corner, `card ${JSON.stringify(dom.chat.rect)} is not at the bottom-right corner of ${JSON.stringify(dom.stage)}`)
     expect(dom.composerSeat?.width > 0 && dom.composerSeat.height > 0, `composer seat ${JSON.stringify(dom.composerSeat)}`)
     expect(typeof dom.editor === 'object' && dom.editor.height > 0, `composer input ${JSON.stringify(dom.editor)}`)
+    expect(dom.transcript?.view === null, `the transcript shows while folded: ${JSON.stringify(dom.transcript)}`)
     expect(dom.broken.length === 0, `broken placeholders: ${JSON.stringify(dom.broken)}`)
-    return `rail ${dom.rail.rect.width} px wide, conversation "${dom.conversation?.variant}", page area ${dom.stage?.width}x${dom.stage?.height}`
+    return `card ${dom.chat.rect.width}x${dom.chat.rect.height} at ${dom.chat.rect.x},${dom.chat.rect.y}, page area ${dom.stage?.width}x${dom.stage?.height}, status ${JSON.stringify(dom.chat.status)}`
   })
 
-  await step('the rail collapses to the composer and expands again', async () => {
+  await step('the chat card unfolds the conversation and folds back to the composer', async () => {
     needsScreen()
-    const collapsed = await send(session, { type: 'ui', rail: { collapsed: true } })
-    const dom = (await send(session, { type: 'diag' })).dom
-    expect(collapsed.rail.collapsed === true && dom.rail?.state === 'collapsed', JSON.stringify(dom.rail))
-    const visible = (dom.transcript?.shows ?? []).filter((show) => !show.startsWith('zero-height'))
-    expect(visible.length === 0, `transcript still shown: ${JSON.stringify(dom.transcript)}`)
-    const editor = dom.editor?.height ?? 0
-    const expanded = await send(session, { type: 'ui', rail: { collapsed: false } })
+    const folded = (await send(session, { type: 'diag' })).dom
+    const expanded = await send(session, { type: 'ui', chat: { expanded: true } })
+    const unfolded = (await send(session, { type: 'diag' })).dom
+    expect(expanded.chat.expanded === true && unfolded.chat?.state === 'expanded', JSON.stringify(unfolded.chat))
+    expect(unfolded.chat.rect.height > folded.chat.rect.height && unfolded.chat.rect.width === folded.chat.rect.width, `unfolded card ${JSON.stringify(unfolded.chat.rect)} vs folded ${JSON.stringify(folded.chat.rect)}`)
+    expect(unfolded.chat.resizers?.some((item) => item.axis === 'y'), `no height resizer once unfolded: ${JSON.stringify(unfolded.chat.resizers)}`)
+    expect(unfolded.transcript?.view?.height > 0, `transcript hidden once unfolded: ${JSON.stringify(unfolded.transcript)}`)
+    const editor = unfolded.editor
+    expect(editor.height > 0 && editor.y >= unfolded.chat.rect.y && editor.y + editor.height <= unfolded.chat.rect.y + unfolded.chat.rect.height, `the composer is not inside the unfolded card: ${JSON.stringify(editor)} in ${JSON.stringify(unfolded.chat.rect)}`)
+    const collapsed = await send(session, { type: 'ui', chat: { expanded: false } })
     const after = (await send(session, { type: 'diag' })).dom
-    expect(expanded.rail.collapsed === false && after.rail?.state === 'expanded', JSON.stringify(after.rail))
-    return `${dom.transcript?.blocks ?? 0} transcript block(s) hidden, composer ${editor} px high while collapsed`
+    expect(collapsed.chat.expanded === false && after.chat?.state === 'collapsed', JSON.stringify(after.chat))
+    expect(after.transcript?.view === null, `transcript still shown: ${JSON.stringify(after.transcript)}`)
+    expect(after.chat.rect.height < unfolded.chat.rect.height, `folding did not shrink the card: ${after.chat.rect.height} vs ${unfolded.chat.rect.height}`)
+    expect(after.chat.rect.height === folded.chat.rect.height, `the folded card is ${after.chat.rect.height} px high after folding, was ${folded.chat.rect.height}`)
+    return `card ${unfolded.chat.rect.width}x${unfolded.chat.rect.height} unfolded with a ${unfolded.transcript?.view?.height} px transcript, folded into ${after.chat.rect.height} px`
   })
 
-  await step('the rail can be hidden', async () => {
+  await step('the chat card can be hidden', async () => {
     needsScreen()
-    await send(session, { type: 'ui', rail: { enabled: false } })
+    await send(session, { type: 'ui', chat: { enabled: false } })
     const dom = (await send(session, { type: 'diag' })).dom
-    expect(dom.rail === null, `rail still mounted: ${JSON.stringify(dom.rail?.rect)}`)
-    return `page area ${dom.stage?.width}x${dom.stage?.height} without the rail`
+    expect(dom.chat === null, `chat card still mounted: ${JSON.stringify(dom.chat?.rect)}`)
+    return `page area ${dom.stage?.width}x${dom.stage?.height} without the card`
   })
 
   await step('leaving fullscreen', async () => {
