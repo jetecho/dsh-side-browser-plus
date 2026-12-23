@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "Side Browser Plus",
-    "description": "Replaces the Sidebar Browser with a free-size viewport mode, chat-driven browser tools, and a session input rail beside the fullscreen page."
+    "description": "Turns the right Sidebar Browser into a controllable browser. In the browser toolbar choose Normal or Free size; Free size sets the viewport with Resolution preset or W and H, and Scaling offers Fit, Fit width, Actual size, or a fixed percentage. Choose Show fullscreen (session input rail on the right) to see the current session's input box in a rail, then collapse the conversation or hide the rail. Ask the assistant in chat to open, read, click, type, and take screenshots with its browser_* tools. Tool control works only in the desktop app and accepts only HTTP(S) URLs without credentials; screenshots require the DSH window and target tab to be visible. Turning the plugin off restores the built-in browser and removes these tools and the session rail.",
+    "detail": "docs/DETAIL.md"
   }
 }

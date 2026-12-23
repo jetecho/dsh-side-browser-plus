@@ -16,13 +16,14 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
+    "docs",
     "README.md"
   ],
   "engines": {
-    "dsh": ">=0.3.0-rc.1 <0.4.0-0"
+    "dsh": "^0.3.0-rc.4"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-tools": ">=0.3.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-tools": "^0.3.0-rc.4",
     "@deepseek-ai/schemastery": "~3.20.1"
   },
   "dsh": {

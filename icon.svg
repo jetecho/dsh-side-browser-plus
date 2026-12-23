@@ -1,7 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-  <rect x="2.5" y="4" width="19" height="16" rx="2.5" />
-  <path d="M2.5 8.5h19" />
-  <path d="M5.2 6.3h.01M7.6 6.3h.01M10 6.3h.01" stroke-width="2.1" />
-  <rect x="5.5" y="11" width="9" height="6.5" rx="1" stroke-dasharray="2 2" />
-  <path d="M17.5 11.5v5.5M14.8 14.2h5.4" />
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="side-browser-ink" x1="7" y1="8" x2="29" y2="28" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#67C7FE" />
+      <stop offset="1" stop-color="#4A65E8" />
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8.5" width="20" height="19" rx="4" stroke="url(#side-browser-ink)" stroke-width="2.3" />
+  <path d="M8 13.5h20" stroke="url(#side-browser-ink)" stroke-width="2.1" />
+  <circle cx="12" cy="11" r="1" fill="url(#side-browser-ink)" />
+  <circle cx="15.2" cy="11" r="1" fill="url(#side-browser-ink)" />
+  <path d="M18.4 23.2l5.2-5.2M18.4 20.2v3h3M23.6 20.9v-2.9h-2.9" stroke="url(#side-browser-ink)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
 </svg>
