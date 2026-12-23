@@ -108,7 +108,8 @@
 - cordis 规则：读取不在插件 `inject` 列表里的服务会抛 `cannot get property "x" without inject`。可选服务用 `ctx.get('x')`，或写进 `ctx.inject([...], scope => …)`。
 - `sidebarRightTabs.register({ kind: 'browser', priority: 'extension' })` 接管同一种类；卸载后内置实现恢复。`browser.new` 快捷键始终归内置实现。
 - 每个 `scope: 'session'` 的插槽组件（包括 `sidebar.right.pane.tab`）都收到 `useSession`、`sessionId`、`useConversation`、`useSessions`、`renderFactorySlot` 这些 props；它们是缓存过的闭包，可以在子组件里调用。
-- `conversation.content` 的 composer 在同一时刻只把一个 Lexical editor 绑定到最后一个挂载的实例。聊天卡片（`ChatFloat` 在 `state !== 'button'` 时渲染）挂载 embedded 实例会接管根节点；卡片收成圆钮或卸载时的微任务会调 `restoreMainComposer()` 把同一个 editor 重绑回本会话的 `main` composer（模块级计数 `chatCards` 保证还有别的卡片挂着时不抢），否则 DOM 里能输入但 editor 状态为空，hint 不消失、发送无效。没有卡片挂着时 `BrowserBody` 也会调它，插件热更新时若主 composer 已失联，该函数会从 React 组件属性找回同一 editor。
+- `conversation.content` 的 composer 在同一时刻只把一个 Lexical editor 绑定到最后一个挂载的实例。聊天卡片（`ChatFloat` 在 `opened || leaving === 'card'` 时渲染，折叠动画期间仍挂着）挂载 embedded 实例会接管根节点；卡片收成圆钮或卸载时的微任务会调 `restoreMainComposer()` 把同一个 editor 重绑回本会话的 `main` composer（模块级计数 `chatCards` 保证还有别的卡片挂着时不抢），否则 DOM 里能输入但 editor 状态为空，hint 不消失、发送无效。没有卡片挂着时 `BrowserBody` 也会调它，插件热更新时若主 composer 已失联，该函数会从 React 组件属性找回同一 editor。
+- 浮窗的动效（2026-12-23）：展开 / 收起用 Web Animations 在「上一次布局高度」和「新姿态的自然高度」之间过渡，`ResizeObserver` 把当前高度记在 `lastHeight`；紧凑态高度是 `auto`，所以不能改成 CSS `transition`。折叠时 `sb-chat-collapsing` 让输入框贴底、标题随上边沿下来，只在动画期间加，不能常驻（会改变展开态记录的锚点）。圆钮 ↔ 卡片是同角落交叉淡入淡出，两者在 `ChatFloat` 里始终按「圆钮在前、卡片在后」的顺序挂载，谁都不在对方的过渡中途重挂；`prefers-reduced-motion` 下全部即时切换。`ui` 命令改状态不走点击路径，所以验收脚本不受动画影响（它本身还会等 700 ms）。
 - `conversation.content` 的 `views` 本地插槽决定折叠：传返回 `null` 的组件就只剩输入框。插槽出口和 `conversation.hero.frame` 层都是 `display: contents`（零尺寸盒），量会话内容要量 `[data-slot="conversation.session"] > *`，`diagnoseDom().transcript.view` 就是它。
 - Host ↔ Client 用 `ctx.connection.rpc` 的自定义通道 `/side-browser`，只有 Owner 能调用；窗口长轮询领命令、再回传结果。
 - 注入到页面里的脚本（`SB_*`）靠 `toString()` 序列化后送进 guest，所以必须是自包含的函数，不能引用闭包变量。

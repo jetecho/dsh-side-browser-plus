@@ -39,7 +39,7 @@ window.__ModuleLoader__.load({
     /** Stable identity of this DSH window; a hot reload replaces the implementation, not the window. */
     const CLIENT_ID = (globalThis.__dshSideBrowserWindowId ??= 'w-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36))
     /** Source stamp reported with every poll, to tell which build a window runs. */
-    const BUILD = '2026-12-23.41'
+    const BUILD = '2026-12-23.42'
     const MIN_SIZE = 200
     const MAX_SIZE = 7680
     const MAX_FULLPAGE_HEIGHT = 6000
@@ -393,8 +393,14 @@ window.__ModuleLoader__.load({
 .sb-chat-status[data-tone='error'] { color: var(--dsw-alias-state-error-primary); }
 .sb-chat-unread { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--dsw-alias-state-business-primary); }
 /* Collapsed: the body is as tall as the composer. Expanded: it fills what the head leaves. */
-.sb-chat-body { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; }
-.sb-chat-expanded .sb-chat-body { flex: 1 1 auto; }
+/* The body fills whatever height the card has (its own when compact, the chosen one when expanded, the
+   animated one in between), so the input box can stay on the card's bottom edge while the box moves. */
+.sb-chat-body { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+/* Hand-offs and moves: the card ignores the pointer while it folds away, and while it collapses the
+   input box keeps to the bottom edge as the top edge comes down to meet the head. The moves themselves
+   are Web Animations started by ChatFloat, so reduced motion never leaves a class hanging. */
+.sb-chat-folding { pointer-events: none; }
+.sb-chat-collapsing .sb-chat-body { justify-content: flex-end; }
 .sb-chat-resize { position: absolute; z-index: 4; }
 .sb-chat-resize:hover, .sb-chat-resize[data-active='true'] { background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 35%, transparent); }
 .sb-chat-resize:focus-visible { outline: 1px solid var(--dsw-alias-state-business-primary); outline-offset: 1px; background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 35%, transparent); }
@@ -2568,6 +2574,8 @@ window.__ModuleLoader__.load({
       width: size, height: size, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4,
       strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', className,
     }, ...(Array.isArray(path) ? path.map((d) => h('path', { key: d, d })) : [h('path', { d: path })]))
+    /** Whether the user asked for less motion; moves then switch at once instead of animating. */
+    const prefersReducedMotion = () => typeof globalThis.matchMedia === 'function' && globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches === true
     const PATHS = {
       back: 'M10 3.5 5.5 8l4.5 4.5',
       forward: 'M6 3.5 10.5 8 6 12.5',
@@ -2847,8 +2855,13 @@ window.__ModuleLoader__.load({
       const opened = state !== 'button'
       const expanded = state === 'expanded'
       const bodyRef = useRef(null)
+      const cardRef = useRef(null)
+      const fabRef = useRef(null)
       const bodyId = useId()
       const [unread, setUnread] = useState(false)
+      // Which of the two is on its way out during a hand-off: 'card' while the card folds to the launcher, 'fab' the other way.
+      const [leaving, setLeaving] = useState(undefined)
+      const cardShown = opened || leaving === 'card'
       const running = session.running === true
       const wasRunning = useRef(running)
       const setChat = (change) => { settings.update((current) => ({ ...current, chat: { ...current.chat, ...change } })) }
@@ -2876,6 +2889,61 @@ window.__ModuleLoader__.load({
         else setUnread(true)
       }, [running, state, settings])
       useEffect(() => { if (expanded) setUnread(false) }, [expanded])
+
+      // The card's height as layout last gave it, frame by frame while a move animates it. Expanding and
+      // collapsing then glide from where the box is to where its new posture puts it; the content keeps
+      // its two ends (head on the top edge, input box on the bottom) through the sb-chat-collapsing rule.
+      const lastHeight = useRef(undefined)
+      const heightMove = useRef(undefined)
+      useLayoutEffect(() => {
+        const card = cardRef.current
+        if (card == null || typeof ResizeObserver !== 'function') return
+        lastHeight.current = card.getBoundingClientRect().height
+        const observer = new ResizeObserver(() => { lastHeight.current = card.getBoundingClientRect().height })
+        observer.observe(card)
+        return () => { observer.disconnect(); heightMove.current?.cancel(); heightMove.current = undefined }
+      }, [cardShown])
+      const posture = useRef(expanded)
+      useLayoutEffect(() => {
+        const card = cardRef.current
+        if (card == null || posture.current === expanded) return
+        posture.current = expanded
+        const previous = heightMove.current
+        // Mid-flight the box is where the running move has it; otherwise where layout last put it.
+        const from = previous?.playState === 'running' ? card.getBoundingClientRect().height : lastHeight.current
+        previous?.cancel()
+        heightMove.current = undefined
+        if (from == null || prefersReducedMotion() || typeof card.animate !== 'function') return
+        const to = card.getBoundingClientRect().height
+        if (Math.abs(to - from) < 1) return
+        card.classList.toggle('sb-chat-collapsing', !expanded)
+        const move = card.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: 220, easing: 'cubic-bezier(0.2, 0, 0, 1)' })
+        heightMove.current = move
+        // A move that a later one superseded settles nothing: the class is the current move's to keep.
+        const settle = () => { if (heightMove.current !== move) return; heightMove.current = undefined; card.classList.remove('sb-chat-collapsing') }
+        move.finished.then(settle, settle)
+      }, [expanded])
+
+      // Hand-offs with the launcher cross-fade in the same corner: the card shrinks toward it as the
+      // launcher appears beneath, and the launcher fades as the card rises over it. A change of state
+      // from elsewhere (a record, a script) still switches at once.
+      const unfold = () => {
+        setChat({ state: 'expanded' })
+        const fab = fabRef.current
+        if (fab == null || prefersReducedMotion() || typeof fab.animate !== 'function') return
+        setLeaving('fab')
+        fab.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.8)' }], { duration: 120, easing: 'ease-in', fill: 'forwards' })
+          .finished.then(() => { setLeaving((current) => (current === 'fab' ? undefined : current)) }, () => { setLeaving((current) => (current === 'fab' ? undefined : current)) })
+      }
+      const fold = () => {
+        const card = cardRef.current
+        if (card == null || prefersReducedMotion() || typeof card.animate !== 'function') { setChat({ state: 'button' }); return }
+        if (leaving === 'card') return
+        setLeaving('card')
+        const done = () => { setChat({ state: 'button' }); setLeaving((current) => (current === 'card' ? undefined : current)) }
+        card.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.92) translateY(6px)' }], { duration: 140, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' })
+          .finished.then(done, done)
+      }
 
       /** The room the page area leaves the card on one axis, within the card's own range. */
       const limitsOf = (axis) => {
@@ -2934,17 +3002,18 @@ window.__ModuleLoader__.load({
       // The launcher: the session's state rides on it as a badge and in its name.
       const badge = running ? 'running' : unread ? 'unread' : null
       const openLabel = [t('chat.open'), ...(running ? [t('chat.running')] : []), ...(unread && !running ? [t('chat.unread')] : [])].join(' · ')
-      if (!opened) {
-        return h('button', {
-          type: 'button', className: 'sb-chat-fab', 'data-side-browser-chat-button': '', 'aria-label': openLabel, title: openLabel,
-          onClick: () => { setChat({ state: 'expanded' }) },
-        }, Icon(PATHS.chat, 20), badge === null ? null : h('span', { key: 'badge', className: 'sb-chat-fab-badge', 'data-badge': badge, 'aria-hidden': 'true' },
-          badge === 'running' ? h('span', { className: 'sb-spinner' }) : null))
-      }
-
       const expandLabel = unread && !expanded ? `${t('chat.expand')} · ${t('chat.unread')}` : expanded ? t('chat.collapse') : t('chat.expand')
-      return h('section', {
-        className: expanded ? 'sb-chat sb-chat-expanded' : 'sb-chat', 'data-side-browser-chat': state,
+      // Both live here, the launcher first so the card paints over it during a hand-off; each stays
+      // mounted across the other's change of state, so neither replays its entrance mid-way.
+      return h(React.Fragment, null,
+        !opened || leaving === 'fab' ? h('button', {
+          key: 'fab', type: 'button', className: 'sb-chat-fab', ref: fabRef, 'data-side-browser-chat-button': '', 'aria-label': openLabel, title: openLabel,
+          onClick: unfold,
+        }, Icon(PATHS.chat, 20), badge === null ? null : h('span', { key: 'badge', className: 'sb-chat-fab-badge', 'data-badge': badge, 'aria-hidden': 'true' },
+          badge === 'running' ? h('span', { className: 'sb-spinner' }) : null)) : null,
+        cardShown ? h('section', {
+          key: 'card', ref: cardRef,
+          className: `${expanded ? 'sb-chat-expanded' : 'sb-chat'}${leaving === 'card' ? ' sb-chat-folding' : ''}`, 'data-side-browser-chat': state,
         'aria-label': t('chat.title'), style: { width: `${width}px`, '--sb-chat-height': `${height}px` },
       },
         h('div', { className: 'sb-chat-head' },
@@ -2955,13 +3024,13 @@ window.__ModuleLoader__.load({
             onClick: () => { setChat({ state: expanded ? 'compact' : 'expanded' }) },
           }, Icon(expanded ? PATHS.chevronDown : PATHS.chevronUp),
             unread && !expanded ? h('span', { key: 'unread', className: 'sb-chat-unread', 'aria-hidden': 'true' }) : null),
-          h(ToolButton, { label: t('chat.fold'), tip: 'end', onClick: () => { setChat({ state: 'button' }) } }, Icon(PATHS.minimize)),
+          h(ToolButton, { label: t('chat.fold'), tip: 'end', onClick: fold }, Icon(PATHS.minimize)),
         ),
         h('div', { className: 'sb-chat-body', id: bodyId, ref: bodyRef },
           h(ChatConversation, { useSession, useConversation, useSessions, sessionId, renderFactorySlot, openWorkspace, collapsed: !expanded })),
         resizer('x'),
         expanded ? resizer('y') : null,
-      )
+        ) : null)
     }
 
     const EMPTY_STATE = { frame: emptyFrame(), restoreTarget: undefined, addressFailure: undefined, addressRevision: 0, mode: 'normal', viewport: { width: 0, height: 0, scale: 'fit' }, scale: 1, metrics: undefined, automatable: false }
