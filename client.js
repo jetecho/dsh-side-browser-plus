@@ -39,7 +39,7 @@ window.__ModuleLoader__.load({
     /** Stable identity of this DSH window; a hot reload replaces the implementation, not the window. */
     const CLIENT_ID = (globalThis.__dshSideBrowserWindowId ??= 'w-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36))
     /** Source stamp reported with every poll, to tell which build a window runs. */
-    const BUILD = '2026-12-23.37'
+    const BUILD = '2026-12-23.38'
     const MIN_SIZE = 200
     const MAX_SIZE = 7680
     const MAX_FULLPAGE_HEIGHT = 6000
@@ -2561,7 +2561,6 @@ window.__ModuleLoader__.load({
       reload: ['M13 8a5 5 0 1 1-1.6-3.7', 'M13.2 2.6v2.8h-2.8'],
       external: ['M6.5 3.5h6v6', 'M12.5 3.5l-9 9'],
       plus: ['M8 3.2v9.6', 'M3.2 8h9.6'],
-      panel: ['M1.75 4.25a2 2 0 0 1 2-2h8.5a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-8.5a2 2 0 0 1-2-2z', 'M10.25 2.25v11.5'],
       chevronDown: 'M4 6.2l4 4 4-4',
       chevronUp: 'M4 9.8l4-4 4 4',
       minimize: 'M3.25 8h9.5',
@@ -2928,7 +2927,6 @@ window.__ModuleLoader__.load({
       const fullscreen = sidebar.fullscreen === true && panel.isFloating !== true
       // The chat is always there while fullscreen: at worst folded to its launcher.
       const chatOn = fullscreen
-      const chatFolded = preferences.chat.state === 'button'
       const metrics = state.metrics
       const presetIndex = PRESETS.findIndex(([, width, height]) => width === state.viewport.width && height === state.viewport.height)
 
@@ -2972,10 +2970,6 @@ window.__ModuleLoader__.load({
             label: t('external'), tip: 'end', disabled: unknown || target === undefined,
             onClick: unknown || target === undefined ? undefined : () => { window.open(target.url, '_blank', 'noopener,noreferrer') },
           }, Icon(PATHS.external, 14)),
-          fullscreen ? h(ToolButton, {
-            key: 'chat', label: chatFolded ? t('chat.open') : t('chat.fold'), tip: 'end', active: !chatFolded,
-            onClick: () => { settings.update((current) => ({ ...current, chat: { ...current.chat, state: current.chat.state === 'button' ? 'expanded' : 'button' } })) },
-          }, Icon(PATHS.panel)) : null,
           h(ToolButton, { label: t('newTab'), tip: 'end', onClick: () => { newTab() } }, Icon(PATHS.plus)),
         ),
         free ? h('div', { className: 'sb-device' },
