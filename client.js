@@ -39,7 +39,7 @@ window.__ModuleLoader__.load({
     /** Stable identity of this DSH window; a hot reload replaces the implementation, not the window. */
     const CLIENT_ID = (globalThis.__dshSideBrowserWindowId ??= 'w-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36))
     /** Source stamp reported with every poll, to tell which build a window runs. */
-    const BUILD = '2026-12-23.42'
+    const BUILD = '2026-12-23.43'
     const MIN_SIZE = 200
     const MAX_SIZE = 7680
     const MAX_FULLPAGE_HEIGHT = 6000
@@ -3013,7 +3013,10 @@ window.__ModuleLoader__.load({
           badge === 'running' ? h('span', { className: 'sb-spinner' }) : null)) : null,
         cardShown ? h('section', {
           key: 'card', ref: cardRef,
-          className: `${expanded ? 'sb-chat-expanded' : 'sb-chat'}${leaving === 'card' ? ' sb-chat-folding' : ''}`, 'data-side-browser-chat': state,
+          // The base class is unconditional: without it the card is no longer positioned over the page
+          // but takes a column beside it (2026-12-23, one such slip shipped for a few minutes).
+          className: ['sb-chat', expanded && 'sb-chat-expanded', leaving === 'card' && 'sb-chat-folding'].filter(Boolean).join(' '),
+          'data-side-browser-chat': state,
         'aria-label': t('chat.title'), style: { width: `${width}px`, '--sb-chat-height': `${height}px` },
       },
         h('div', { className: 'sb-chat-head' },
