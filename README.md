@@ -106,7 +106,8 @@
 - **Client 半（`client.js`）**：以 `extension` 优先级注册 `browser` 标签页类型（内置实现是 `builtin`，同一种类 extension 生效），窗口长轮询 Host 领取命令，在自己的 Electron `<webview>` 上执行。`<webview>` 的租约、分区、引导流程与桌面壳的安全校验都沿用内置浏览器的做法。
 - **自由尺寸**：`<webview>` 的布局尺寸设为 W × H，外层用 `transform: scale(s)` 缩放显示，所以页面看到的视口正好是 W × H。工具侧的鼠标 / 键盘事件走 guest 自己的坐标系，不受缩放影响。
 - **会话栏**：复用 DSH 共享的 `conversation.content` 工厂，以 `embedded` 变体再渲染一份当前会话；只在全屏且会话栏开启时挂载。
-- **重载恢复**：地址按会话保存在 `localStorage`。插件热更新时，刚才显示的页面会自动回来，各标签页的视图回到「最近一次的设置」；应用冷启动后与内置浏览器一样，需要点一下「恢复页面」。
+- **重载恢复**：地址和每个标签页自己的视图（常规 / 自由、宽高、缩放方式）按会话保存在 `localStorage`。插件热更新后页面会自动回来并恢复该标签页的视图；应用冷启动后与内置浏览器一样，需要点一下「恢复页面」。旧数据没有视图字段时继续用「最近一次的设置」。
+- **为什么仍用 `localStorage`**：内置浏览器的 `defineStore({ persist: 'dsh.sidebar-browser.v1' })` 是打包进内置 Client 包的实现；当前运行的 Client 服务目录没有第三方可注入的 Store 服务，`Builtin` 也没有暴露它。虽然窗口模块表目前能 `require('@deepseek-ai/dsh-client-store')`，但它是未文档化的 DSH Client 内部包，项目规范也禁止插件 require 任何 DSH Client 包，因此本插件不依赖它，保留按会话分键的 `localStorage` 存储（兼容旧记录并持久化各标签页视图）。
 
 ## 开发
 

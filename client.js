@@ -38,7 +38,7 @@ window.__ModuleLoader__.load({
     /** Stable identity of this DSH window; a hot reload replaces the implementation, not the window. */
     const CLIENT_ID = (globalThis.__dshSideBrowserWindowId ??= 'w-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36))
     /** Source stamp reported with every poll, to tell which build a window runs. */
-    const BUILD = '2026-12-23.24'
+    const BUILD = '2026-12-23.26'
     const MIN_SIZE = 200
     const MAX_SIZE = 7680
     const MAX_FULLPAGE_HEIGHT = 6000
@@ -284,17 +284,23 @@ window.__ModuleLoader__.load({
       return fallback
     }
 
+    /** One tab's display view, normalized against the defaults for missing or invalid fields. */
+    function normalizeView(value, fallback) {
+      const source = isRecord(value) ? value : {}
+      return {
+        mode: source.mode === 'free' || source.mode === 'normal' ? source.mode : fallback.mode,
+        width: clamp(int(source.width, fallback.width), MIN_SIZE, MAX_SIZE),
+        height: clamp(int(source.height, fallback.height), MIN_SIZE, MAX_SIZE),
+        scale: normalizeScale(source.scale, fallback.scale),
+      }
+    }
+
     function normalizeSettings(value) {
       const source = isRecord(value) ? value : {}
       const defaults = isRecord(source.defaults) ? source.defaults : {}
       const rail = isRecord(source.rail) ? source.rail : {}
       return {
-        defaults: {
-          mode: defaults.mode === 'free' ? 'free' : 'normal',
-          width: clamp(int(defaults.width, 1440), MIN_SIZE, MAX_SIZE),
-          height: clamp(int(defaults.height, 900), MIN_SIZE, MAX_SIZE),
-          scale: normalizeScale(defaults.scale, 'fit'),
-        },
+        defaults: normalizeView(defaults, { mode: 'normal', width: 1440, height: 900, scale: 'fit' }),
         rail: {
           enabled: rail.enabled !== false,
           collapsed: rail.collapsed === true,
@@ -1396,8 +1402,11 @@ window.__ModuleLoader__.load({
         this.signal = signal
         this.onChange = onChange
         this.checkpoint = isRecord(initial) && typeof initial.url === 'string' ? { url: initial.url, title: String(initial.title ?? '') } : undefined
-        this.mode = defaults.mode
-        this.viewport = { width: defaults.width, height: defaults.height, scale: defaults.scale }
+        const initialView = normalizeView(isRecord(initial) ? initial.view : undefined, {
+          mode: defaults.mode, width: defaults.width, height: defaults.height, scale: defaults.scale,
+        })
+        this.mode = initialView.mode
+        this.viewport = { width: initialView.width, height: initialView.height, scale: initialView.scale }
         this.stage = { width: 0, height: 0 }
         this.scale = 1
         this.visible = false
@@ -1967,12 +1976,18 @@ window.__ModuleLoader__.load({
     function createSessionTabs({ sessionId, createPage, settings, sidebarRight, notify }) {
       const controllers = new Map()
       const saved = loadSavedTabs(sessionId)
+      const viewOf = (controller) => ({ mode: controller.mode, ...controller.viewport })
 
-      const save = (tabId, target) => {
+      const save = (tabId, target, view) => {
         try {
           const open = new Set(sidebarRight.openTabs.getSnapshot().filter((tab) => tab.sessionId === sessionId).map((tab) => tab.tabId))
           const record = loadSavedTabs(sessionId)
-          record[tabId] = { url: target.url, title: target.title }
+          const previous = isRecord(record[tabId]) ? record[tabId] : {}
+          const nextTarget = isRecord(target) ? target : previous
+          record[tabId] = {
+            url: String(nextTarget.url ?? ''), title: String(nextTarget.title ?? ''),
+            view: normalizeView(view ?? previous.view, settings.getSnapshot().defaults),
+          }
           const kept = {}
           for (const [id, value] of Object.entries(record)) if (open.has(id)) kept[id] = value
           localStorage.setItem(TABS_PREFIX + sessionId, JSON.stringify(kept))
@@ -1980,7 +1995,13 @@ window.__ModuleLoader__.load({
       }
 
       const onChange = (event) => {
-        if (event.type === 'persist') save(event.tabId, event.state)
+        if (event.type === 'persist') {
+          const controller = controllers.get(event.tabId)
+          save(event.tabId, event.state, controller === undefined ? undefined : viewOf(controller))
+        } else if (event.type === 'view') {
+          const controller = controllers.get(event.tabId)
+          if (controller !== undefined) save(event.tabId, undefined, viewOf(controller))
+        }
         notify?.(sessionId)
       }
 
@@ -2043,8 +2064,6 @@ window.__ModuleLoader__.load({
           await delay(50)
         }
       }
-
-      const viewOf = (controller) => ({ mode: controller.mode, ...controller.viewport })
 
       return {
         sessionId,
