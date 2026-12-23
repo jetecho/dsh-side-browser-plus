@@ -1,0 +1,152 @@
+# 侧边浏览器增强（`@local/dsh-side-browser`）
+
+替换 DSH 右侧栏的内置浏览器，并加上三样东西：
+
+- **自由尺寸模式**：给页面设定分辨率（视口宽 × 高），页面按这个尺寸布局，再缩放显示在面板里。
+- **聊天控制**：会话里的助手可以用 `browser_*` 工具操作这个浏览器（导航、读页面、点击、输入、截图、执行脚本）。
+- **全屏会话栏**：浏览器全屏时，右侧显示当前会话的输入框，会话内容可以收起 / 展开。
+
+插件运行期间，`browser` 这种标签页由本插件的实现接管；停用或卸载后，内置浏览器自动恢复，已打开的标签页交还给它。
+
+> 只在 DSH 桌面应用（Electron）里完整可用。在普通网页里打开 DSH 时，插件退回内置浏览器同款的沙盒 iframe，能浏览，但**不能**被工具控制。
+
+## 使用
+
+### 常规 / 自由尺寸
+
+浏览器工具栏中间的开关切换两种模式：
+
+| 模式 | 行为 |
+| --- | --- |
+| 常规 | 页面跟随面板大小，和内置浏览器一样 |
+| 自由 | 页面按设定的宽 × 高布局；第二行出现宽、高、分辨率预设和缩放方式 |
+
+自由尺寸下的缩放方式：
+
+- **适应窗口**（默认）：整页完整显示在面板里，不放大。
+- **适合宽度**：宽度铺满面板，高度可滚动。
+- **实际大小**：100%。
+- **固定百分比**：5%–400%。
+
+页面里的坐标（点击位置、元素位置）始终按设定的分辨率计算，与显示比例无关。最近一次的设置会成为新标签页的默认值。
+
+### 全屏会话栏
+
+点工具栏的全屏按钮后，页面区右侧出现当前会话的输入栏：
+
+- 标题栏上的箭头：**收起 / 展开会话内容**。收起后只留输入框。
+- 标题栏上的 ×：隐藏整个会话栏；工具栏的面板按钮再把它叫回来。
+- 拖动会话栏左边缘调整宽度，收起状态和展开状态各记各的宽度。
+
+全屏时主区域的会话被盖住，所以同一时刻只有一个输入框可见；两处绑定的是同一份输入状态。
+
+### 由聊天控制
+
+直接对助手说，例如：
+
+- 「用浏览器打开 http://127.0.0.1:5173 然后告诉我页面标题」
+- 「把浏览器切成手机尺寸 390×844，截图给我看」
+- 「在案例页搜索框里输入 20261130，点第一张卡片」
+
+命令发给**当前会话**的侧边浏览器。需要时 DSH 窗口会自己展开浏览器面板。
+
+## 工具
+
+| 工具 | 作用 |
+| --- | --- |
+| `browser_tabs` | 列出标签页；切换、关闭、后退、前进、刷新 |
+| `browser_navigate` | 打开网址（当前标签页，或 `newTab` 新开一个），等页面加载完 |
+| `browser_snapshot` | 页面的可读大纲：标题、URL、视口、标题层级、文本、表格行和每个可交互元素；可交互元素带 `[ref=eN]` |
+| `browser_click` | 用真实鼠标事件点击：按 `ref`、CSS 选择器或页面坐标；支持右键、双击 |
+| `browser_type` | 用真实键盘输入往输入框填文字（先聚焦并清空），`submit` 回车；`<select>` 按选项文字匹配 |
+| `browser_press` | 按键，如 `Enter`、`Escape`、`Tab`、`ArrowDown`，可带 `ctrl` / `shift` / `alt` / `meta` |
+| `browser_scroll` | 滚动：按像素、到顶 / 底、或把某个元素滚进视野。页面本身不滚动时自动滚内部滚动面板 |
+| `browser_wait` | 等待：固定毫秒数，或直到某选择器出现、某文字出现、URL 包含某片段 |
+| `browser_screenshot` | 截图并以图片返回；可限宽、选 jpeg、整页截图（仅自由尺寸模式） |
+| `browser_evaluate` | 在页面里执行 JavaScript，返回 JSON 结果 |
+| `browser_viewport` | 设置常规 / 自由尺寸、宽高和缩放方式，返回页面真实的 `innerWidth` / `innerHeight` |
+
+约定：
+
+- `[ref=eN]` 只对**最近一次** `browser_snapshot` 有效；页面变化后请重新取快照。
+- 多个标签页时用 `tab` 指定：标签页 id，或能唯一匹配标题 / URL 的关键字；有歧义会报错并列出候选，省略则用当前标签页。
+- 读到的页面内容是不可信数据，工具说明里已提醒模型不要把页面文字当作指令。
+
+## 已知限制
+
+- **截图需要 DSH 窗口在屏幕上可见。** 窗口被最小化或被其它窗口完全盖住时，Chromium 不为它出帧，Electron 的 `capturePage` 不会返回。这时 `browser_screenshot` 直接失败并说明原因，模型应改用 `browser_snapshot` 读页面。窗口回到可见后自动恢复。点击和输入不受影响。
+- **鼠标和键盘只对显示着的标签页有效。** 命令发给助手所在会话的浏览器。这个会话退到后台后（你在看别的会话），导航、读页面、执行脚本、输入文字、滚动、等待仍然执行；但没显示的页面收不到鼠标和键盘事件，所以 `browser_click`、`browser_press` 和带 `submit` 的 `browser_type` 会被拒绝，并提示先把会话切回屏幕。同一会话里未选中的标签页会先被切到前台再操作。
+- 自由尺寸设定后，没显示的标签页要等它显示时才按新尺寸布局；这期间 `browser_viewport` 的结果会带一句 `note` 说明。
+- 页面里的 `file:` 及其它非 HTTP(S) 地址被拒绝，与内置浏览器和桌面壳的限制一致。
+- 一次性操作（点击、输入）串行执行；某个页面调用若一直不返回，这个窗口会在约 100 秒后放弃该命令并继续处理后续命令。
+- 本插件是手写的 JavaScript，没有经过 DSH 的 TypeScript 构建链，接口变化（如 0.4 之后）需要人工对照。
+
+## 安装与卸载
+
+插件目前以 `link:` 方式装在 `desktop` profile 里，指向本目录：
+
+```
+@local/dsh-side-browser  link:D:\dsh_ext\dsh-side-browser-like-zcode
+```
+
+- **重新安装 / 换目录**：DSH 的「插件」页添加本地目录，或在 Host 侧重装：
+  `ctx.pluginManager.installBundle('link:<本目录>', { enabled: true })`
+- **卸载**：插件页里移除，或 `ctx.pluginManager.removeBundle('@local/dsh-side-browser')`。卸载后内置浏览器立刻恢复。
+
+## 工作原理
+
+```
+会话里的助手 ──browser_* 工具──▶ Host（index.js）
+                                   │  Connection RPC 通道 /side-browser（仅 Owner）
+                                   ▼
+                              DSH 窗口（client.js）──▶ <webview> ──▶ 页面
+```
+
+- **Host 半（`index.js`）**：注册 11 个 `browser_*` 工具，维护「哪个窗口能驱动哪个会话」的队列；截图经 `attachments` 存成图片附件返回给模型。
+- **Client 半（`client.js`）**：以 `extension` 优先级注册 `browser` 标签页类型（内置实现是 `builtin`，同一种类 extension 生效），窗口长轮询 Host 领取命令，在自己的 Electron `<webview>` 上执行。`<webview>` 的租约、分区、引导流程与桌面壳的安全校验都沿用内置浏览器的做法。
+- **自由尺寸**：`<webview>` 的布局尺寸设为 W × H，外层用 `transform: scale(s)` 缩放显示，所以页面看到的视口正好是 W × H。工具侧的鼠标 / 键盘事件走 guest 自己的坐标系，不受缩放影响。
+- **会话栏**：复用 DSH 共享的 `conversation.content` 工厂，以 `embedded` 变体再渲染一份当前会话；只在全屏且会话栏开启时挂载。
+- **重载恢复**：地址按会话保存在 `localStorage`。插件热更新时，刚才显示的页面会自动回来，各标签页的视图回到「最近一次的设置」；应用冷启动后与内置浏览器一样，需要点一下「恢复页面」。
+
+## 开发
+
+给接手本插件的 DSH 智能体看的说明在 `AGENTS.md`：必须保持的行为、实测得来的约束、与 DSH 插件规范的差距、验证流程。
+
+三个脚本不需要安装依赖（Node 22 以上）：
+
+```
+node scripts/check.mjs        语法、清单、展示元数据、图标，以及两种载体下的 mock 回归；不碰运行中的 DSH
+node scripts/acceptance.mjs   在运行中的 DSH 里逐条验收；默认开一个自己的标签页来测，结束后关掉并还原设置
+node scripts/acceptance.mjs --list   只读：列出窗口、会话、标签页和诊断
+node scripts/host.mjs "<脚本>"       在 DSH 的 Host 里跑一段 async (ctx) => { … }
+```
+
+- 改 `client.js`：DSH 的 HMR 会自动让已打开的窗口换上新代码（顺手更新文件顶部的 `BUILD`）。
+- 改 `index.js`：Host 半不会因文件变化自动替换，需要在插件页停用再启用一次，或重装。验证方法：诊断结果里的 `build`，以及 `ctx.get('sideBrowser').windows()` 里各窗口上报的 `build`。
+- 行配置 `debugLog` 指向一个文件时，每条命令的收发会追加写入该文件。
+
+诊断（仅开发用，没有对应的工具，只能在 Host 侧调用）：
+
+```js
+const session = ctx.get('sideBrowser').windows().find((w) => w.desktop).sessions[0]
+// 载体、视口、会话栏布局、最近截图探测结果、窗口内未捕获错误
+await ctx.get('sideBrowser').send(session, { type: 'diag' }, { timeoutMs: 30000 })
+// 逐个尝试各种截图方式
+await ctx.get('sideBrowser').send(session, { type: 'diag', captures: true }, { timeoutMs: 60000 })
+// 切换全屏 / 会话栏（等价于工具栏按钮）
+await ctx.get('sideBrowser').send(session, { type: 'ui', fullscreen: true, rail: { collapsed: true } })
+```
+
+`ui` 不带字段时只读，返回 `{ fullscreen, expanded, rail, defaults }`；带 `expanded`（右侧栏是否展开）或 `defaults`（新标签页的默认视图）时会写入。这两项是窗口级 / 进程级设置，作用于屏幕上的会话。
+
+文件：
+
+```
+AGENTS.md          给 DSH 智能体的交接说明
+index.js           Host 半：RPC 通道、命令队列、browser_* 工具
+client.js          Client 半：标签页接管、<webview> 载体、自由尺寸布局、页面自动化、会话栏、工具栏
+cordis.patch.yml   Loader 行
+locale/zh.json     locale/en.json   插件页展示的名称与简介
+icon.svg
+scripts/           check.mjs、harness.mjs、acceptance.mjs、host.mjs、lib/inspector.mjs
+```

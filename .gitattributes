@@ -1,0 +1,3 @@
+# Keep LF in the working tree whatever the clone's core.autocrlf says: the DSH desktop app links
+# this directory live and reloads the plugin whenever a file's bytes change.
+* text=auto eol=lf
