@@ -4,6 +4,13 @@
   "private": true,
   "type": "module",
   "description": "Replaces the Sidebar Browser: free-size viewport mode, chat-driven browser tools, and a floating chat card over the fullscreen page",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jetecho/dsh-side-browser.git"
+  },
+  "bugs": "https://github.com/jetecho/dsh-side-browser/issues",
+  "homepage": "https://github.com/jetecho/dsh-side-browser#readme",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -11,6 +18,7 @@
     "./icon": "./icon.svg"
   },
   "files": [
+    "LICENSE",
     "index.js",
     "client.js",
     "cordis.patch.yml",

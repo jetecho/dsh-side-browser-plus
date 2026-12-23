@@ -88,15 +88,22 @@
 
 ## 安装与卸载
 
-插件目前以 `link:` 方式装在 `desktop` profile 里，指向本目录：
+从 GitHub 克隆本仓库（或下载 ZIP 解压），然后在 DSH 的「插件」页添加该目录；装上后是一个 `link:` 行，指向你放它的位置：
 
 ```
-@local/dsh-side-browser  link:D:\dsh_ext\dsh-side-browser-like-zcode
+git clone https://github.com/jetecho/dsh-side-browser.git
+```
+
+```
+@local/dsh-side-browser  link:<仓库目录>
 ```
 
 - **重新安装 / 换目录**：DSH 的「插件」页添加本地目录，或在 Host 侧重装：
-  `ctx.pluginManager.installBundle('link:<本目录>', { enabled: true })`
+  `ctx.pluginManager.installBundle('link:<仓库目录>', { enabled: true })`
 - **卸载**：插件页里移除，或 `ctx.pluginManager.removeBundle('@local/dsh-side-browser')`。卸载后内置浏览器立刻恢复。
+- **更新**：在仓库目录里 `git pull`；`client.js` 的变化由 DSH 的 HMR 自动生效，`index.js` 有变化时在插件页停用再启用一次。
+
+需要 DSH 桌面应用 0.3.0-rc.4 或更新（`engines.dsh: ^0.3.0-rc.4`），普通网页里打开 DSH 时只有浏览功能，不能被工具控制。
 
 ## 工作原理
 
@@ -156,6 +163,7 @@ await ctx.get('sideBrowser').send(session, { type: 'ui', fullscreen: true, chat:
 
 ```
 AGENTS.md          给 DSH 智能体的交接说明
+LICENSE            MIT
 index.js           Host 半：RPC 通道、命令队列、browser_* 工具
 client.js          Client 半：标签页接管、<webview> 载体、自由尺寸布局、页面自动化、聊天浮窗、工具栏
 cordis.patch.yml   Loader 行
@@ -164,3 +172,7 @@ icon.svg
 docs/              DETAIL.md、DETAIL.zh.md、640×300 preview.svg
 scripts/           check.mjs、harness.mjs、acceptance.mjs、host.mjs、lib/inspector.mjs
 ```
+
+## 许可证
+
+[MIT](LICENSE) © 2026 jetecho
