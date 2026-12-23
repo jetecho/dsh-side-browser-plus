@@ -39,7 +39,7 @@ window.__ModuleLoader__.load({
     /** Stable identity of this DSH window; a hot reload replaces the implementation, not the window. */
     const CLIENT_ID = (globalThis.__dshSideBrowserWindowId ??= 'w-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36))
     /** Source stamp reported with every poll, to tell which build a window runs. */
-    const BUILD = '2026-12-23.39'
+    const BUILD = '2026-12-23.40'
     const MIN_SIZE = 200
     const MAX_SIZE = 7680
     const MAX_FULLPAGE_HEIGHT = 6000
@@ -60,17 +60,6 @@ window.__ModuleLoader__.load({
      */
     const LIVE = (globalThis.__dshSideBrowserLive ??= new Map())
     const RESUME_MS = 30 * 60000
-    /** Label, width, height. */
-    const PRESETS = [
-      ['1920 × 1080', 1920, 1080],
-      ['1440 × 900', 1440, 900],
-      ['1366 × 768', 1366, 768],
-      ['1280 × 720', 1280, 720],
-      ['768 × 1024', 768, 1024],
-      ['430 × 932', 430, 932],
-      ['390 × 844', 390, 844],
-      ['375 × 667', 375, 667],
-    ]
 
     // ───────── types (JSDoc) ─────────
 
@@ -224,7 +213,6 @@ window.__ModuleLoader__.load({
       'mode.label': '显示模式',
       'size.width': '宽',
       'size.height': '高',
-      'size.preset': '分辨率预设',
       'size.scale': '缩放方式',
       'size.scale.fit': '适应窗口',
       'size.scale.width': '适合宽度',
@@ -278,7 +266,6 @@ window.__ModuleLoader__.load({
       'mode.label': 'Display mode',
       'size.width': 'W',
       'size.height': 'H',
-      'size.preset': 'Resolution preset',
       'size.scale': 'Scaling',
       'size.scale.fit': 'Fit',
       'size.scale.width': 'Fit width',
@@ -322,7 +309,8 @@ window.__ModuleLoader__.load({
 .sb-root { display: flex; flex: 1 1 auto; flex-direction: column; height: 100%; min-height: 0; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); }
 .sb-toolbar, .sb-device { display: flex; flex: 0 0 auto; gap: 4px; align-items: center; box-sizing: border-box; padding: 5px 6px; border-bottom: 0.5px solid var(--dsw-alias-border-l3); }
 .sb-toolbar { min-height: 38px; flex-wrap: wrap; row-gap: 4px; }
-.sb-device { flex-wrap: wrap; font: var(--dsw-font-xxs-12); color: var(--dsw-alias-label-secondary); }
+/* The size row: the width × height inputs and the scaling control, centered as a whole. */
+.sb-device { flex-wrap: wrap; justify-content: center; font: var(--dsw-font-xxs-12); color: var(--dsw-alias-label-secondary); }
 .sb-tool { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; color: var(--dsw-alias-label-secondary); background: transparent; border: 0; border-radius: var(--dsw-radius-sm); cursor: pointer; }
 .sb-tool:disabled { color: var(--dsw-alias-label-quaternary); cursor: default; }
 .sb-tool[aria-pressed="true"], .sb-tool[data-active="true"] { color: var(--dsw-alias-state-business-primary); background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, transparent); }
@@ -342,7 +330,9 @@ window.__ModuleLoader__.load({
 .sb-address-unknown { color: var(--dsw-alias-label-tertiary); background: var(--dsw-alias-bg-layer-2); }
 .sb-divider { flex: 0 0 auto; width: 1px; height: 18px; margin: 0 2px; background: var(--dsw-alias-border-l3); }
 .sb-field { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; }
-.sb-number { width: 58px; height: 26px; box-sizing: border-box; padding: 0 6px; color: var(--dsw-alias-label-primary); font: var(--dsw-font-xxs-12); background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); }
+/* A plain number box: the value is typed, so the native step buttons stay hidden (arrow keys still step). */
+.sb-number { width: 58px; height: 26px; box-sizing: border-box; padding: 0 6px; color: var(--dsw-alias-label-primary); font: var(--dsw-font-xxs-12); background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); appearance: textfield; }
+.sb-number::-webkit-inner-spin-button, .sb-number::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .sb-select { min-width: 108px; height: 26px; max-width: 170px; box-sizing: border-box; padding: 0 4px; color: var(--dsw-alias-label-primary); font: var(--dsw-font-xxs-12); background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); }
 .sb-number:focus, .sb-select:focus { outline: 1px solid var(--dsw-alias-state-business-primary); outline-offset: -1px; }
 .sb-main { position: relative; display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; }
@@ -2931,7 +2921,6 @@ window.__ModuleLoader__.load({
       // The chat is always there while fullscreen: at worst folded to its launcher.
       const chatOn = fullscreen
       const metrics = state.metrics
-      const presetIndex = PRESETS.findIndex(([, width, height]) => width === state.viewport.width && height === state.viewport.height)
 
       // While no chat card shows, a main composer left detached by an earlier hot reload gets its editor back;
       // the card itself hands the editor back when it unmounts.
@@ -2980,16 +2969,6 @@ window.__ModuleLoader__.load({
             t('size.width'), h(NumberField, { label: t('size.width'), value: state.viewport.width, min: MIN_SIZE, max: MAX_SIZE, onCommit: (width) => { setView(tab.id, { width }) } }),
             '×',
             t('size.height'), h(NumberField, { label: t('size.height'), value: state.viewport.height, min: MIN_SIZE, max: MAX_SIZE, onCommit: (height) => { setView(tab.id, { height }) } }),
-          ),
-          h('select', {
-            className: 'sb-select', 'aria-label': t('size.preset'), title: t('size.preset'), value: presetIndex === -1 ? '' : String(presetIndex),
-            onChange: (event) => {
-              const preset = PRESETS[Number(event.currentTarget.value)]
-              if (preset !== undefined) setView(tab.id, { width: preset[1], height: preset[2] })
-            },
-          },
-            h('option', { value: '', disabled: true }, presetIndex === -1 ? `${state.viewport.width} × ${state.viewport.height}` : PRESETS[0][0]),
-            PRESETS.map(([label, width, height], index) => h('option', { key: label, value: String(index) }, label)),
           ),
           h('span', { className: 'sb-field' },
             t('size.scale'),
