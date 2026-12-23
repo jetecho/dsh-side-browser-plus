@@ -38,7 +38,7 @@ window.__ModuleLoader__.load({
     /** Stable identity of this DSH window; a hot reload replaces the implementation, not the window. */
     const CLIENT_ID = (globalThis.__dshSideBrowserWindowId ??= 'w-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36))
     /** Source stamp reported with every poll, to tell which build a window runs. */
-    const BUILD = '2026-12-23.31'
+    const BUILD = '2026-12-23.32'
     const MIN_SIZE = 200
     const MAX_SIZE = 7680
     const MAX_FULLPAGE_HEIGHT = 6000
@@ -225,8 +225,6 @@ window.__ModuleLoader__.load({
       'size.badge': '页面视口 {w} × {h} · 显示 {scale}%',
       'size.pending': '正在读取页面视口…',
       'size.hint': '自由尺寸：页面按 {w} × {h} 布局，再缩放显示。',
-      'fullscreen.enter': '全屏显示（右侧显示当前会话输入栏）',
-      'fullscreen.exit': '退出全屏',
       'rail.show': '显示会话栏',
       'rail.hide': '隐藏会话栏',
       'rail.expand': '展开会话内容',
@@ -276,8 +274,6 @@ window.__ModuleLoader__.load({
       'size.badge': 'Page viewport {w} × {h} · shown at {scale}%',
       'size.pending': 'Reading the page viewport…',
       'size.hint': 'Free size: the page lays out at {w} × {h} and is scaled for display.',
-      'fullscreen.enter': 'Show fullscreen (session input rail on the right)',
-      'fullscreen.exit': 'Exit fullscreen',
       'rail.show': 'Show the session rail',
       'rail.hide': 'Hide the session rail',
       'rail.expand': 'Expand the conversation',
@@ -381,6 +377,21 @@ window.__ModuleLoader__.load({
       return fallback
     }
 
+    /**
+     * The display this window is on, in device pixels: the viewport a page gets when nobody
+     * has chosen a size yet, so a first Free size lays out like a page filling this screen.
+     * Falls back to a common desktop size where no screen is reported (the offline harness).
+     * @returns {{ width: number, height: number }}
+     */
+    function screenResolution() {
+      const display = typeof screen === 'undefined' ? undefined : screen
+      const ratio = typeof window !== 'undefined' && Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0 ? window.devicePixelRatio : 1
+      return {
+        width: clamp(Math.round((display?.width ?? 1440) * ratio), MIN_SIZE, MAX_SIZE),
+        height: clamp(Math.round((display?.height ?? 900) * ratio), MIN_SIZE, MAX_SIZE),
+      }
+    }
+
     /** One tab's display view, normalized against the defaults for missing or invalid fields. */
     function normalizeView(value, fallback) {
       const source = isRecord(value) ? value : {}
@@ -396,8 +407,11 @@ window.__ModuleLoader__.load({
       const source = isRecord(value) ? value : {}
       const defaults = isRecord(source.defaults) ? source.defaults : {}
       const rail = isRecord(source.rail) ? source.rail : {}
+      const size = screenResolution()
       return {
-        defaults: normalizeView(defaults, { mode: 'normal', width: 1440, height: 900, scale: 'fit' }),
+        defaults: normalizeView(defaults, { mode: 'normal', width: size.width, height: size.height, scale: 'fit' }),
+        // False until a size is chosen in the toolbar or by a tool: until then new tabs follow the display.
+        sizePicked: source.sizePicked === true,
         rail: {
           enabled: rail.enabled !== false,
           collapsed: rail.collapsed === true,
@@ -411,7 +425,10 @@ window.__ModuleLoader__.load({
       try { return normalizeSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null')) } catch { return normalizeSettings({}) }
     }
 
-    /** Process-wide settings: defaults for new tabs, and the fullscreen session rail. */
+    /**
+     * Process-wide settings: defaults for new tabs, whether their size was chosen, and the
+     * fullscreen session rail.
+     */
     function createSettings() {
       const store = createStore(loadSettings())
       return {
@@ -423,6 +440,16 @@ window.__ModuleLoader__.load({
           store.set(next)
         },
       }
+    }
+
+    /**
+     * The view a new tab starts from: the size used last once one was chosen, otherwise the
+     * display's own resolution, read again each time so a window moved to another screen follows it.
+     * @returns {BrowserView}
+     */
+    function currentDefaults(settings) {
+      const { defaults, sizePicked } = settings.getSnapshot()
+      return sizePicked ? defaults : { ...defaults, ...screenResolution() }
     }
 
     function loadSavedTabs(sessionId) {
@@ -2107,7 +2134,7 @@ window.__ModuleLoader__.load({
           const nextTarget = isRecord(target) ? target : previous
           record[tabId] = {
             url: String(nextTarget.url ?? ''), title: String(nextTarget.title ?? ''),
-            view: normalizeView(view ?? previous.view, settings.getSnapshot().defaults),
+            view: normalizeView(view ?? previous.view, currentDefaults(settings)),
           }
           const kept = {}
           for (const [id, value] of Object.entries(record)) if (open.has(id)) kept[id] = value
@@ -2176,6 +2203,18 @@ window.__ModuleLoader__.load({
         sidebarRight.openTab(KIND, url === undefined ? { revealIfOpened: false } : { params: { url } })
       }
 
+      /**
+       * Make a tab's view what new tabs start from. `picked` marks the size as a choice: a view
+       * that only switched mode or scaling keeps following the display until a size is set.
+       */
+      const remember = (controller, picked) => {
+        const next = viewOf(controller)
+        settings.update((current) => ({
+          sizePicked: current.sizePicked || picked,
+          defaults: { mode: next.mode, width: next.width, height: next.height, scale: next.scale },
+        }))
+      }
+
       /** Wait for a freshly opened tab to register its controller. */
       const waitFor = async (accept, timeoutMs) => {
         const started = Date.now()
@@ -2205,7 +2244,7 @@ window.__ModuleLoader__.load({
               held = new TabController({
                 tabId, sessionId, signal,
                 initial: saved[tabId],
-                defaults: settings.getSnapshot().defaults,
+                defaults: currentDefaults(settings),
                 createPage,
                 onChange,
               })
@@ -2232,9 +2271,7 @@ window.__ModuleLoader__.load({
             const controller = controllers.get(tabId)
             if (controller === undefined) return
             controller.setView(view)
-            // New tabs start from what was used last.
-            const next = viewOf(controller)
-            settings.update({ defaults: { mode: next.mode, width: next.width, height: next.height, scale: next.scale } })
+            remember(controller, view.width !== undefined || view.height !== undefined)
           },
           setVisible: (tabId, visible) => { controllers.get(tabId)?.setVisible(visible) },
           report: (tabId, info) => { controllers.get(tabId)?.report(info) },
@@ -2262,10 +2299,11 @@ window.__ModuleLoader__.load({
             }
             if (isRecord(cmd.rail)) settings.update((current) => ({ ...current, rail: { ...current.rail, ...cmd.rail } }))
             if (isRecord(cmd.defaults)) settings.update((current) => ({ ...current, defaults: { ...current.defaults, ...cmd.defaults } }))
+            if (typeof cmd.sizePicked === 'boolean') settings.update({ sizePicked: cmd.sizePicked })
             if (typeof cmd.expanded === 'boolean' && sidebarRight.isExpanded() !== cmd.expanded) sidebarRight.toggleExpanded()
             await delay(700)
             const preferences = settings.getSnapshot()
-            return { fullscreen: sidebarRight.isFullscreen(), expanded: sidebarRight.isExpanded(), rail: preferences.rail, defaults: preferences.defaults }
+            return { fullscreen: sidebarRight.isFullscreen(), expanded: sidebarRight.isExpanded(), rail: preferences.rail, defaults: currentDefaults(settings), sizePicked: preferences.sizePicked }
           }
           if (type === 'tabs') {
             const action = cmd.action ?? 'list'
@@ -2300,8 +2338,7 @@ window.__ModuleLoader__.load({
             const controller = pick(cmd.tab)
             const view = { mode: cmd.mode, width: cmd.width, height: cmd.height, scale: cmd.scale }
             controller.setView(view)
-            const next = viewOf(controller)
-            settings.update({ defaults: { mode: next.mode, width: next.width, height: next.height, scale: next.scale } })
+            remember(controller, view.width !== undefined || view.height !== undefined)
             const settled = await controller.settleViewport(3000)
             return {
               mode: controller.mode, viewport: controller.summary().viewport, tabs: list(),
@@ -2744,20 +2781,16 @@ window.__ModuleLoader__.load({
               },
             }),
           ),
-          h(ToolButton, {
-            label: t('external'), tip: 'end', disabled: unknown || target === undefined,
-            onClick: unknown || target === undefined ? undefined : () => { window.open(target.url, '_blank', 'noopener,noreferrer') },
-          }, Icon(PATHS.external, 14)),
-          h('div', { className: 'sb-divider' }),
           h(ModeToggle, {
             value: state.mode, label: t('mode.label'),
             options: [{ value: 'normal', label: t('mode.normal') }, { value: 'free', label: t('mode.free') }],
             onChange: (mode) => { setView(tab.id, { mode }) },
           }),
+          h('div', { className: 'sb-divider' }),
           h(ToolButton, {
-            label: fullscreen ? t('fullscreen.exit') : t('fullscreen.enter'), tip: 'end', active: fullscreen,
-            onClick: () => { if (sidebarRight.isFullscreen()) sidebarRight.exitFullscreen(); else sidebarRight.enterFullscreen() },
-          }, Icon(fullscreen ? PATHS.collapse : PATHS.expand)),
+            label: t('external'), tip: 'end', disabled: unknown || target === undefined,
+            onClick: unknown || target === undefined ? undefined : () => { window.open(target.url, '_blank', 'noopener,noreferrer') },
+          }, Icon(PATHS.external, 14)),
           fullscreen ? h(ToolButton, {
             key: 'rail', label: railOn ? t('rail.hide') : t('rail.show'), tip: 'end', active: railOn,
             onClick: () => { settings.update((current) => ({ ...current, rail: { ...current.rail, enabled: !current.rail.enabled } })) },

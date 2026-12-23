@@ -192,7 +192,7 @@ async function restore() {
   }
   // Last, because showing a tab expands the right Sidebar again: the right Sidebar, the fullscreen
   // state, the Session rail and the view new tabs start from are window-level or process-wide.
-  const ui = { type: 'ui', expanded: initial.expanded, defaults: initial.defaults }
+  const ui = { type: 'ui', expanded: initial.expanded, defaults: initial.defaults, sizePicked: initial.sizePicked }
   if (uiChanged) Object.assign(ui, { fullscreen: initialFullscreen, rail: initialRail })
   await put(session, `right Sidebar ${initial.expanded === true ? 'expanded' : 'collapsed'}, view for new tabs ${JSON.stringify(initial.defaults)}${uiChanged ? `, fullscreen=${initialFullscreen}, rail ${JSON.stringify(initialRail)}` : ''}`, ui)
 }
@@ -305,7 +305,7 @@ try {
   const state = await send(session, { type: 'ui' })
   initialRail = state.rail
   initialFullscreen = state.fullscreen === true
-  Object.assign(initial, { expanded: state.expanded === true, defaults: state.defaults })
+  Object.assign(initial, { expanded: state.expanded === true, defaults: state.defaults, sizePicked: state.sizePicked })
   const tabState = ownTab ? 'a tab of its own' : `${initial.mode}${initial.mode === 'free' ? ` ${initial.viewport?.width}x${initial.viewport?.height} @${initial.viewport?.scale}` : ''} ${initial.url || 'no page'}`
   console.log(`\nSession ${session}${session === chosenSession ? '' : ' (on screen)'}, tab ${ownTab ? '(new)' : tabId}: ${tabState}`)
   console.log(`Start: right Sidebar ${initial.expanded ? 'expanded' : 'collapsed'}, fullscreen=${initialFullscreen}, rail=${JSON.stringify(initialRail)}, view for new tabs=${JSON.stringify(initial.defaults)}\n`)
