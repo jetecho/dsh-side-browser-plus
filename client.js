@@ -38,7 +38,7 @@ window.__ModuleLoader__.load({
     const TABS_PREFIX = 'dsh.side-browser.tabs.v1.'
     const CLIENT_ID = 'w-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
     /** Source stamp reported with every poll, to tell which build a window runs. */
-    const BUILD = '2026-12-23.19'
+    const BUILD = '2026-12-23.21'
     const MIN_SIZE = 200
     const MAX_SIZE = 7680
     const MAX_FULLPAGE_HEIGHT = 6000
@@ -1074,10 +1074,16 @@ window.__ModuleLoader__.load({
           Promise.resolve(clip === undefined ? element.capturePage() : options === undefined ? element.capturePage(clip) : element.capturePage(clip, options)),
           CAPTURE_TIMEOUT_MS, `capturePage${clip === undefined ? '' : '(' + mode + ')'} did not answer`)
         if (image == null || (typeof image.isEmpty === 'function' && image.isEmpty())) throw new Error('capturePage returned an empty image')
-        const size = image.getSize()
-        const resized = size.width > maxWidth && typeof image.resize === 'function' ? image.resize({ width: maxWidth }) : image
-        const shown = resized.getSize()
-        const dataUrl = jpeg && typeof resized.toJPEG === 'function' ? resized.toJPEG(JPEG_QUALITY) : resized.toPNG()
+        const stage = (name, read) => {
+          try { return read() } catch (error) { throw new Error(`image ${name}: ${messageOf(error)}`) }
+        }
+        const size = stage('getSize', () => image.getSize())
+        const resized = size.width > maxWidth && typeof image.resize === 'function' ? stage('resize', () => image.resize({ width: maxWidth })) : image
+        const shown = stage('getSize after resize', () => resized.getSize())
+        // NativeImage.toPNG/toJPEG allocate a Node Buffer, which the sandboxed renderer does not have.
+        // toDataURL stays in the renderer; JPEG (or any later re-encode) happens on a DOM canvas.
+        const encoded = stage('toDataURL', () => resized.toDataURL())
+        const dataUrl = jpeg ? (await reencode(encoded, maxWidth, true, mode)).dataUrl : encoded
         return { dataUrl, width: shown.width, height: shown.height, source: mode }
       }
 
