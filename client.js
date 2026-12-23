@@ -33,13 +33,12 @@ window.__ModuleLoader__.load({
     const ID = '@local/dsh-side-browser'
     const KIND = 'browser'
     const CHANNEL = '/side-browser'
-    const STYLE_ID = 'dsh-side-browser-style'
     const SETTINGS_KEY = 'dsh.side-browser.settings.v1'
     const TABS_PREFIX = 'dsh.side-browser.tabs.v1.'
     /** Stable identity of this DSH window; a hot reload replaces the implementation, not the window. */
     const CLIENT_ID = (globalThis.__dshSideBrowserWindowId ??= 'w-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36))
     /** Source stamp reported with every poll, to tell which build a window runs. */
-    const BUILD = '2026-12-23.23'
+    const BUILD = '2026-12-23.24'
     const MIN_SIZE = 200
     const MAX_SIZE = 7680
     const MAX_FULLPAGE_HEIGHT = 6000
@@ -116,6 +115,7 @@ window.__ModuleLoader__.load({
       go: '前往',
       external: '在系统浏览器中打开',
       newTab: '新建浏览器标签页',
+      'address.label': '浏览器地址',
       'address.placeholder': '输入 HTTP(S) 地址',
       'address.changed': 'URL 已变化',
       'mode.normal': '常规',
@@ -141,6 +141,7 @@ window.__ModuleLoader__.load({
       'rail.resizer': '拖动调整会话栏宽度',
       start: '输入地址开始浏览，或直接让聊天里的助手用浏览器工具打开页面。',
       loading: '正在打开…',
+      'activity.command': '正在执行浏览器命令…',
       'restore.previous': '上次打开',
       'restore.action': '恢复页面',
       'error.empty': '请输入地址。',
@@ -163,6 +164,7 @@ window.__ModuleLoader__.load({
       go: 'Go',
       external: 'Open in system browser',
       newTab: 'New browser tab',
+      'address.label': 'Browser address',
       'address.placeholder': 'Enter an HTTP(S) address',
       'address.changed': 'URL changed',
       'mode.normal': 'Normal',
@@ -188,6 +190,7 @@ window.__ModuleLoader__.load({
       'rail.resizer': 'Drag to resize the session rail',
       start: 'Enter an address to start browsing, or ask the assistant in the chat to open the page with its browser tools.',
       loading: 'Opening…',
+      'activity.command': 'Running browser command…',
       'restore.previous': 'Previously opened',
       'restore.action': 'Restore page',
       'error.empty': 'Enter an address.',
@@ -202,6 +205,9 @@ window.__ModuleLoader__.load({
 
     // ───────── styles ─────────
 
+    // The installed Theme lists colour aliases; fonts and radii below come from
+    // dsh-client-ui-theme and have no alias counterpart. Component-local styles
+    // render with BrowserBody, so closing the tab removes them with the DOM.
     const CSS = `
 .sb-root { display: flex; flex: 1 1 auto; flex-direction: column; height: 100%; min-height: 0; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); }
 .sb-toolbar, .sb-device { display: flex; flex: 0 0 auto; gap: 4px; align-items: center; box-sizing: border-box; padding: 5px 6px; border-bottom: 0.5px solid var(--dsw-alias-border-l3); }
@@ -211,9 +217,15 @@ window.__ModuleLoader__.load({
 .sb-tool:disabled { color: var(--dsw-alias-label-quaternary); cursor: default; }
 .sb-tool[aria-pressed="true"] { color: var(--dsw-alias-state-business-primary); background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, transparent); }
 @media (hover: hover) { .sb-tool:hover:not(:disabled) { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); } }
+.sb-tool:focus-visible, .sb-segment > button:focus-visible { outline: 1px solid var(--dsw-alias-state-business-primary); outline-offset: -1px; }
+.sb-tip-anchor { position: relative; display: inline-flex; flex: 0 0 auto; }
+.sb-tooltip { position: absolute; top: calc(100% + 6px); z-index: 20; width: max-content; max-width: min(240px, calc(100vw - 24px)); padding: 3px 7px; color: var(--dsw-alias-tooltip-label); font-weight: 400; font-size: 13px; line-height: 20px; white-space: nowrap; pointer-events: none; background: var(--dsw-alias-tooltip-bg); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); }
+.sb-tip-anchor-center .sb-tooltip { left: 50%; transform: translateX(-50%); }
+.sb-tip-anchor-start .sb-tooltip { left: 0; }
+.sb-tip-anchor-end .sb-tooltip { right: 0; }
 .sb-segment { display: inline-flex; flex: 0 0 auto; height: 28px; box-sizing: border-box; padding: 2px; background: var(--dsw-alias-bg-layer-2); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); }
 .sb-segment > button { height: 22px; padding: 0 8px; color: var(--dsw-alias-label-secondary); font: var(--dsw-font-xxs-12); background: transparent; border: 0; border-radius: calc(var(--dsw-radius-sm) - 1px); cursor: pointer; }
-.sb-segment > button[aria-pressed="true"] { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-1); box-shadow: 0 0.5px 2px rgb(0 0 0 / 14%); }
+.sb-segment > button[aria-pressed="true"] { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-1); box-shadow: inset 0 0 0 0.5px var(--dsw-alias-border-l2); }
 .sb-address-box { position: relative; flex: 1 1 auto; min-width: 60px; }
 .sb-address { width: 100%; height: 28px; box-sizing: border-box; padding: 0 9px; color: var(--dsw-alias-label-primary); font: var(--dsw-font-xxs-12); background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); }
 .sb-address:focus { outline: 1px solid var(--dsw-alias-state-business-primary); outline-offset: -1px; }
@@ -225,6 +237,8 @@ window.__ModuleLoader__.load({
 .sb-number:focus, .sb-select:focus { outline: 1px solid var(--dsw-alias-state-business-primary); outline-offset: -1px; }
 .sb-main { display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; }
 .sb-stage { position: relative; display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; overflow: auto; background: var(--dsw-alias-bg-layer-2); }
+.sb-progress { position: absolute; top: 0; right: 0; left: 0; z-index: 5; height: 2px; overflow: hidden; pointer-events: none; background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 18%, transparent); }
+.sb-progress::after { position: absolute; top: 0; bottom: 0; left: 0; width: 35%; content: ''; background: var(--dsw-alias-state-business-primary); animation: sb-progress-slide 1.15s ease-in-out infinite; }
 .sb-viewport { position: relative; flex: none; margin: auto; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: hidden; background: var(--dsw-alias-bg-base); }
 .sb-webview { display: flex; width: 100%; height: 100%; border: 0; background: var(--dsw-alias-bg-base); -webkit-app-region: no-drag; }
 .sb-webview-free { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
@@ -243,13 +257,21 @@ window.__ModuleLoader__.load({
 .sb-rail-head { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; height: 38px; box-sizing: border-box; padding: 0 6px 0 12px; border-bottom: 0.5px solid var(--dsw-alias-border-l3); }
 .sb-rail-title { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--dsw-alias-label-secondary); font: var(--dsw-font-xxs-12); text-overflow: ellipsis; white-space: nowrap; }
 .sb-rail-body { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
-.sb-rail-body-collapsed [data-conversation-scroll] > :not([data-composer-seat]) { display: none !important; }
 .sb-rail-resizer { position: absolute; top: 0; bottom: 0; left: -3px; z-index: 4; width: 6px; cursor: col-resize; }
 .sb-rail-resizer:hover { background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 35%, transparent); }
+.sb-rail-resizer:focus-visible { outline: 1px solid var(--dsw-alias-state-business-primary); outline-offset: 1px; background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 35%, transparent); }
+.sb-activity { display: flex; flex: 0 0 auto; gap: 6px; align-items: center; padding: 4px 10px; color: var(--dsw-alias-label-secondary); font: var(--dsw-font-xxxs-11); background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 7%, transparent); border-bottom: 0.5px solid var(--dsw-alias-border-l3); }
+.sb-spinner { flex: 0 0 auto; width: 10px; height: 10px; border: 1.5px solid color-mix(in srgb, var(--dsw-alias-state-business-primary) 28%, transparent); border-top-color: var(--dsw-alias-state-business-primary); border-radius: 50%; animation: sb-spin 0.8s linear infinite; }
 .sb-title-icon { flex: 0 0 auto; margin-right: 4px; }
 .sb-hidden { display: none !important; }
-/* Native guest input must not consume a docking gesture's window events. */
+/* Mirrors the shipped Sidebar Browser's rule: native guest input must not consume a docking gesture's window events. */
 :global(html:has([data-dockkit-pointer])) .sb-webview { pointer-events: none; }
+@keyframes sb-progress-slide { from { transform: translateX(-120%); } to { transform: translateX(400%); } }
+@keyframes sb-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .sb-progress::after, .sb-spinner { animation: none; }
+  .sb-progress::after { width: 100%; opacity: 0.65; }
+}
 `
     // `:global(...)` is a CSS-modules form; the module scope here is the plain document.
     const STYLE = CSS.replace(':global(html:has([data-dockkit-pointer]))', 'html:has([data-dockkit-pointer])')
@@ -2231,19 +2253,25 @@ window.__ModuleLoader__.load({
         if ((command.type === 'diag' || command.type === 'ui') && !development) {
           throw new Error('Side Browser developer diagnostics are disabled in this profile')
         }
-        const sessionId = command.session
-        let session = tabs.get(sessionId)
-        if (session === undefined) {
-          // A session that never showed a Browser tab can still be driven, as long as it is the one on screen.
-          if (sidebarRight.mounted.getSnapshot() !== sessionId) {
-            throw new Error('no DSH window is showing this session, so the Sidebar Browser cannot be reached here')
+        const tracked = command.type !== 'diag' && command.type !== 'ui'
+        if (tracked) commandActivity.set({ running: 1, sessionId: command.session, type: command.type })
+        try {
+          const sessionId = command.session
+          let session = tabs.get(sessionId)
+          if (session === undefined) {
+            // A session that never showed a Browser tab can still be driven, as long as it is the one on screen.
+            if (sidebarRight.mounted.getSnapshot() !== sessionId) {
+              throw new Error('no DSH window is showing this session, so the Sidebar Browser cannot be reached here')
+            }
+            if (command.type !== 'navigate' && !(command.type === 'tabs' && (command.action ?? 'list') === 'list')) {
+              throw new Error('this session has no Sidebar Browser tab yet; call browser_navigate first')
+            }
+            session = ensureSession(sessionId)
           }
-          if (command.type !== 'navigate' && !(command.type === 'tabs' && (command.action ?? 'list') === 'list')) {
-            throw new Error('this session has no Sidebar Browser tab yet; call browser_navigate first')
-          }
-          session = ensureSession(sessionId)
+          return await session.command(command)
+        } finally {
+          if (tracked) commandActivity.set({ running: 0, sessionId: undefined, type: undefined })
         }
-        return session.command(command)
       }
 
       return {
@@ -2281,11 +2309,35 @@ window.__ModuleLoader__.load({
       globe: ['M8 1.75a6.25 6.25 0 1 0 0 12.5A6.25 6.25 0 0 0 8 1.75z', 'M1.9 8h12.2', 'M8 1.9c1.7 1.7 2.5 3.8 2.5 6.1S9.7 12.4 8 14.1C6.3 12.4 5.5 10.3 5.5 8S6.3 3.6 8 1.9z'],
     }
 
-    function ToolButton({ label, onPress, disabled, onClick, children, width }) {
-      return h('button', {
-        type: 'button', className: 'sb-tool', 'aria-label': label, title: label,
+    /**
+     * Local tooltip anchored inside the browser pane (no document.body portal):
+     * shows on hover or keyboard focus, hides on leave, blur and activation.
+     */
+    function Tooltip({ label, align = 'center', disabled = false, children }) {
+      const id = useId()
+      const [open, setOpen] = useState(false)
+      const shown = open && !disabled
+      const anchor = React.cloneElement(children, {
+        'aria-describedby': shown
+          ? [children.props['aria-describedby'], id].filter(Boolean).join(' ')
+          : children.props['aria-describedby'],
+      })
+      return h('span', {
+        className: `sb-tip-anchor sb-tip-anchor-${align}`,
+        onPointerEnter: (event) => { if (!disabled && event.pointerType !== 'touch') setOpen(true) },
+        onPointerLeave: () => { setOpen(false) },
+        onFocus: () => { if (!disabled) setOpen(true) },
+        onBlur: () => { setOpen(false) },
+        onClick: () => { setOpen(false) },
+      }, anchor, shown ? h('span', { id, role: 'tooltip', className: 'sb-tooltip' }, label) : null)
+    }
+
+    function ToolButton({ label, onPress, disabled, onClick, children, width, tip = 'center' }) {
+      const button = h('button', {
+        type: 'button', className: 'sb-tool', 'aria-label': label,
         'aria-pressed': onPress, disabled: disabled === true, onClick, style: width === undefined ? undefined : { width },
       }, children)
+      return h(Tooltip, { label, align: tip, disabled: disabled === true }, button)
     }
 
     function NumberField({ label, value, min, max, onCommit }) {
@@ -2301,8 +2353,39 @@ window.__ModuleLoader__.load({
         value: draft, spellCheck: false,
         onChange: (event) => { setDraft(event.currentTarget.value) },
         onBlur: commit,
-        onKeyDown: (event) => { if (event.key === 'Enter') { event.preventDefault(); commit() } },
+        onKeyDown: (event) => {
+          if (event.key === 'Enter') { event.preventDefault(); commit() }
+          else if (event.key === 'Escape') { event.preventDefault(); setDraft(String(value)) }
+        },
       })
+    }
+
+    /** Two-state display-mode control with roving focus and arrow/Home/End keys. */
+    function ModeToggle({ value, label, options, onChange }) {
+      const refs = useRef([])
+      const move = (event, index) => {
+        let next
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index - 1 + options.length) % options.length
+        else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % options.length
+        else if (event.key === 'Home') next = 0
+        else if (event.key === 'End') next = options.length - 1
+        else return
+        event.preventDefault()
+        const option = options[next]
+        if (option === undefined) return
+        onChange(option.value)
+        refs.current[next]?.focus()
+      }
+      return h('div', { className: 'sb-segment', role: 'group', 'aria-label': label },
+        options.map((option, index) => h('button', {
+          key: option.value,
+          ref: (node) => { refs.current[index] = node },
+          type: 'button',
+          'aria-pressed': value === option.value,
+          tabIndex: value === option.value ? 0 : -1,
+          onClick: () => onChange(option.value),
+          onKeyDown: (event) => { move(event, index) },
+        }, option.label)))
     }
 
     function useAddressDraft(url, revision) {
@@ -2318,12 +2401,17 @@ window.__ModuleLoader__.load({
       return props.renderSlot('conversation.session', { view: 'chat' })
     }
 
+    /** Collapsed rail: the factory's own views seat renders nothing, leaving its composer mounted. */
+    function NoChatView() {
+      return null
+    }
+
     /**
      * The session's shared Conversation content for the fullscreen rail: the input
      * box, plus the transcript unless the rail is collapsed. It mounts only while
      * the rail is shown, so an ordinary Browser tab never carries a second copy.
      */
-    function RailConversation({ useSession, useConversation, useSessions, sessionId, renderFactorySlot, openWorkspace }) {
+    function RailConversation({ useSession, useConversation, useSessions, sessionId, renderFactorySlot, openWorkspace, collapsed }) {
       const session = useSession((value) => value)
       const conversation = useConversation((value) => value)
       const summaryBlank = useSessions((value) => value.byId[sessionId]?.blank)
@@ -2333,10 +2421,12 @@ window.__ModuleLoader__.load({
       const settling = shellPhase === 'blank' && session.openState === 'loading' && summaryBlank !== true
       const hero = shellPhase === 'blank' && (session.openState === 'open' || summaryBlank === true)
       const phase = settling ? 'settling' : hero ? 'hero' : 'active'
-      return renderFactorySlot('conversation.content', { variant: 'embedded', phase, hero, onWorkspaceSelected: openWorkspace }, { slots: { views: FixedChatView } })
+      return renderFactorySlot('conversation.content', { variant: 'embedded', phase, hero, onWorkspaceSelected: openWorkspace }, { slots: { views: collapsed ? NoChatView : FixedChatView } })
     }
 
     const EMPTY_STATE = { frame: emptyFrame(), restoreTarget: undefined, addressFailure: undefined, addressRevision: 0, mode: 'normal', viewport: { width: 0, height: 0, scale: 'fit' }, scale: 1, metrics: undefined, automatable: false }
+    /** The command currently running in this window, shown as progress in that session's browser. */
+    const commandActivity = createStore({ running: 0, sessionId: undefined, type: undefined })
 
     function BrowserBody(props) {
       const {
@@ -2350,11 +2440,14 @@ window.__ModuleLoader__.load({
       const frame = state.frame
       const controller = controllerOf(tab.id)
       const preferences = useSyncExternalStore(settings.subscribe, settings.getSnapshot, settings.getSnapshot)
+      const activity = useSyncExternalStore(commandActivity.subscribe, commandActivity.getSnapshot, commandActivity.getSnapshot)
+      const commandBusy = activity.running > 0 && activity.sessionId === sessionId
       useEffect(() => tab.actions.bindCommands({ refresh: () => { reload(tab.id) } }), [tab.actions, tab.id, reload])
       useEffect(() => { setVisible(tab.id, tab.visible) }, [tab.visible, tab.id, setVisible])
 
       const initialUrl = useRef(tab.navigation.params?.url)
       const viewportId = useId()
+      const noticeId = useId()
       const [mountEpoch, setMountEpoch] = useState(0)
       const stageRef = useRef(null)
       useLayoutEffect(() => {
@@ -2389,6 +2482,7 @@ window.__ModuleLoader__.load({
       const rail = { useSession, useConversation, useSessions, sessionId, renderFactorySlot, openWorkspace }
 
       const startResize = (event) => {
+        event.preventDefault()
         const handle = event.currentTarget
         const from = railWidth
         const startX = event.clientX
@@ -2407,39 +2501,47 @@ window.__ModuleLoader__.load({
         handle.addEventListener('pointercancel', end)
       }
 
-      return h('div', { className: 'sb-root', 'data-side-browser': '', 'data-side-browser-mode': state.mode, 'data-side-browser-tab': tab.id },
+      return h('div', {
+        className: 'sb-root', 'data-side-browser': '', 'data-side-browser-mode': state.mode, 'data-side-browser-tab': tab.id,
+        'aria-busy': frame.loading || commandBusy ? 'true' : undefined,
+      },
+        h('style', { 'data-side-browser-style': '' }, STYLE),
         h('form', {
-          className: 'sb-toolbar',
+          className: 'sb-toolbar', role: 'search', 'aria-label': t('address.label'),
           onSubmit: (event) => { event.preventDefault(); loadUrl(tab.id, draft) },
         },
-          h(ToolButton, { label: t('back'), disabled: !frame.canGoBack, onClick: () => { goBack(tab.id) } }, Icon(PATHS.back)),
-          h(ToolButton, { label: t('forward'), disabled: !frame.canGoForward, onClick: () => { goForward(tab.id) } }, Icon(PATHS.forward)),
-          h(ToolButton, { label: t('reload'), disabled: target === undefined || mountEpoch === 0, onClick: () => { reload(tab.id) } }, Icon(PATHS.reload)),
+          h(ToolButton, { label: t('back'), tip: 'start', disabled: !frame.canGoBack, onClick: () => { goBack(tab.id) } }, Icon(PATHS.back)),
+          h(ToolButton, { label: t('forward'), tip: 'start', disabled: !frame.canGoForward, onClick: () => { goForward(tab.id) } }, Icon(PATHS.forward)),
+          h(ToolButton, { label: t('reload'), tip: 'start', disabled: target === undefined || mountEpoch === 0, onClick: () => { reload(tab.id) } }, Icon(PATHS.reload)),
           h('div', { className: 'sb-address-box' },
             h('input', {
               className: unknown ? 'sb-address sb-address-unknown' : 'sb-address',
               value: draft, 'aria-label': t('address.placeholder'), placeholder: t('address.placeholder'), spellCheck: false,
+              autoComplete: 'off', autoCapitalize: 'off', inputMode: 'url', enterKeyHint: 'go',
+              'aria-invalid': state.addressFailure !== undefined ? true : undefined,
+              'aria-describedby': state.addressFailure !== undefined ? noticeId : undefined,
               onChange: (event) => { setDraft(event.currentTarget.value) },
             }),
           ),
           h(ToolButton, {
-            label: t('external'), disabled: unknown || target === undefined,
+            label: t('external'), tip: 'end', disabled: unknown || target === undefined,
             onClick: unknown || target === undefined ? undefined : () => { window.open(target.url, '_blank', 'noopener,noreferrer') },
           }, Icon(PATHS.external, 14)),
           h('div', { className: 'sb-divider' }),
-          h('div', { className: 'sb-segment', role: 'group', 'aria-label': t('mode.label') },
-            h('button', { type: 'button', 'aria-pressed': !free, title: t('mode.normal'), onClick: () => { setView(tab.id, { mode: 'normal' }) } }, t('mode.normal')),
-            h('button', { type: 'button', 'aria-pressed': free, title: t('mode.free'), onClick: () => { setView(tab.id, { mode: 'free' }) } }, t('mode.free')),
-          ),
+          h(ModeToggle, {
+            value: state.mode, label: t('mode.label'),
+            options: [{ value: 'normal', label: t('mode.normal') }, { value: 'free', label: t('mode.free') }],
+            onChange: (mode) => { setView(tab.id, { mode }) },
+          }),
           h(ToolButton, {
-            label: fullscreen ? t('fullscreen.exit') : t('fullscreen.enter'), onPress: fullscreen,
+            label: fullscreen ? t('fullscreen.exit') : t('fullscreen.enter'), tip: 'end', onPress: fullscreen,
             onClick: () => { if (sidebarRight.isFullscreen()) sidebarRight.exitFullscreen(); else sidebarRight.enterFullscreen() },
           }, Icon(fullscreen ? PATHS.collapse : PATHS.expand)),
           fullscreen ? h(ToolButton, {
-            key: 'rail', label: railOn ? t('rail.hide') : t('rail.show'), onPress: railOn,
+            key: 'rail', label: railOn ? t('rail.hide') : t('rail.show'), tip: 'end', onPress: railOn,
             onClick: () => { settings.update((current) => ({ ...current, rail: { ...current.rail, enabled: !current.rail.enabled } })) },
           }, Icon(PATHS.panel)) : null,
-          h(ToolButton, { label: t('newTab'), onClick: () => { newTab() } }, Icon(PATHS.plus)),
+          h(ToolButton, { label: t('newTab'), tip: 'end', onClick: () => { newTab() } }, Icon(PATHS.plus)),
         ),
         free ? h('div', { className: 'sb-device' },
           h('span', { className: 'sb-field' },
@@ -2476,12 +2578,16 @@ window.__ModuleLoader__.load({
             ),
           ),
         ) : null,
-        state.addressFailure !== undefined ? h('div', { className: 'sb-notice', role: 'alert' }, t(`error.${state.addressFailure}`)) : null,
+        commandBusy ? h('div', {
+          className: 'sb-activity', role: 'status', 'aria-live': 'polite', 'data-command-type': activity.type,
+        }, h('span', { className: 'sb-spinner', 'aria-hidden': 'true' }), t('activity.command')) : null,
+        state.addressFailure !== undefined ? h('div', { className: 'sb-notice', role: 'alert', id: noticeId }, t(`error.${state.addressFailure}`)) : null,
         frame.error !== undefined ? h('div', { className: 'sb-notice', role: 'status' }, frame.error.code !== undefined && frame.error.description !== undefined
           ? t('load.failed.detail', { code: String(frame.error.code), description: frame.error.description })
           : t('load.failed')) : null,
         h('div', { className: 'sb-main' },
           h('div', { className: 'sb-stage', ref: stageRef, 'data-side-browser-stage': '' },
+            frame.loading ? h('div', { className: 'sb-progress', role: 'progressbar', 'aria-label': t('loading'), 'aria-valuetext': t('loading') }) : null,
             h('div', { id: viewportId, className: 'sb-viewport' }),
             state.restoreTarget !== undefined ? h('section', { className: 'sb-restore', 'aria-label': t('restore.previous') },
               h('p', { className: 'sb-restore-label' }, t('restore.previous')),
@@ -2493,7 +2599,7 @@ window.__ModuleLoader__.load({
               }, t('restore.action')),
             ) : null,
             state.restoreTarget === undefined && (target === undefined || frame.loading) && frame.error === undefined
-              ? h('div', { className: 'sb-placeholder' }, h('div', { className: 'sb-start' }, t(target === undefined ? 'start' : 'loading'))) : null,
+              ? h('div', { className: 'sb-placeholder' }, h('div', { className: 'sb-start', role: 'status' }, t(target === undefined ? 'start' : 'loading'))) : null,
             free ? h('div', { className: 'sb-badge', title: t('size.hint', { w: state.viewport.width, h: state.viewport.height }) },
               metrics === undefined
                 ? t('size.pending')
@@ -2506,15 +2612,32 @@ window.__ModuleLoader__.load({
               h('span', { className: 'sb-rail-title' }, t('rail.title')),
               h(ToolButton, {
                 label: preferences.rail.collapsed ? t('rail.expand') : t('rail.collapse'),
+                tip: 'end',
                 onClick: () => { settings.update((current) => ({ ...current, rail: { ...current.rail, collapsed: !current.rail.collapsed } })) },
               }, Icon(preferences.rail.collapsed ? PATHS.chevronDown : PATHS.chevronUp)),
               h(ToolButton, {
                 label: t('rail.hide'),
+                tip: 'end',
                 onClick: () => { settings.update((current) => ({ ...current, rail: { ...current.rail, enabled: false } })) },
               }, Icon(PATHS.close)),
             ),
-            h('div', { className: preferences.rail.collapsed ? 'sb-rail-body sb-rail-body-collapsed' : 'sb-rail-body' }, h(RailConversation, rail)),
-            h('div', { className: 'sb-rail-resizer', title: t('rail.resizer'), onPointerDown: startResize }),
+            h('div', { className: 'sb-rail-body' }, h(RailConversation, { ...rail, collapsed: preferences.rail.collapsed })),
+            h('div', {
+              className: 'sb-rail-resizer', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': t('rail.resizer'),
+              'aria-valuemin': preferences.rail.collapsed ? 240 : 280, 'aria-valuemax': 760, 'aria-valuenow': Math.round(railWidth),
+              tabIndex: 0, onPointerDown: startResize,
+              onKeyDown: (event) => {
+                const step = event.shiftKey ? 40 : 16
+                let width
+                if (event.key === 'ArrowLeft') width = railWidth + step
+                else if (event.key === 'ArrowRight') width = railWidth - step
+                else if (event.key === 'Home') width = preferences.rail.collapsed ? 240 : 280
+                else if (event.key === 'End') width = 760
+                else return
+                event.preventDefault()
+                settings.update((current) => ({ ...current, rail: { ...current.rail, [current.rail.collapsed ? 'collapsedWidth' : 'width']: clamp(width, current.rail.collapsed ? 240 : 280, 760) } }))
+              },
+            }),
           ) : null,
         ),
         unknown ? h('p', { className: 'sb-limit' }, t('address.unknown')) : null,
@@ -2537,15 +2660,6 @@ window.__ModuleLoader__.load({
         ? carrier.browser : undefined
     }
 
-    function installStyle() {
-      if (document.getElementById(STYLE_ID) !== null) return () => {}
-      const element = document.createElement('style')
-      element.id = STYLE_ID
-      element.textContent = STYLE
-      document.head.append(element)
-      return () => { element.remove() }
-    }
-
     /** Services the browser half requires. */
     const inject = ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs']
 
@@ -2563,7 +2677,6 @@ window.__ModuleLoader__.load({
       const settings = createSettings()
       const sidebarRight = ctx.sidebarRight
       ctx.effect(() => ctx.locale.register(NS, { zh: ZH, en: EN }), 'side-browser: dictionaries')
-      ctx.effect(() => installStyle(), 'side-browser: styles')
       if (typeof window !== 'undefined') {
         ctx.effect(() => {
           window.addEventListener('error', recordError)
