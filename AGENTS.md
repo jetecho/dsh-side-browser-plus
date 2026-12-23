@@ -107,6 +107,7 @@
 - cordis 规则：读取不在插件 `inject` 列表里的服务会抛 `cannot get property "x" without inject`。可选服务用 `ctx.get('x')`，或写进 `ctx.inject([...], scope => …)`。
 - `sidebarRightTabs.register({ kind: 'browser', priority: 'extension' })` 接管同一种类；卸载后内置实现恢复。`browser.new` 快捷键始终归内置实现。
 - 每个 `scope: 'session'` 的插槽组件（包括 `sidebar.right.pane.tab`）都收到 `useSession`、`sessionId`、`useConversation`、`useSessions`、`renderFactorySlot` 这些 props；它们是缓存过的闭包，可以在子组件里调用。
+- `conversation.content` 的 composer 在同一时刻只把一个 Lexical editor 绑定到最后一个挂载的实例。全屏会话栏挂载 embedded 实例会接管根节点；`restoreMainComposer()` 必须在会话栏卸载后把同一个 editor 重绑回本会话的 `main` composer，否则 DOM 里能输入但 editor 状态为空，hint 不消失、发送无效。插件热更新时若主 composer 已失联，该函数会从 React 组件属性找回同一 editor。
 - Host ↔ Client 用 `ctx.connection.rpc` 的自定义通道 `/side-browser`，只有 Owner 能调用；窗口长轮询领命令、再回传结果。
 - 注入到页面里的脚本（`SB_*`）靠 `toString()` 序列化后送进 guest，所以必须是自包含的函数，不能引用闭包变量。
 - `dsh-agent-instructions` 把会话的工作目录当作项目根来加载本文件（有 `.git` 时以它为根）。
@@ -196,7 +197,7 @@
 | --- | --- | --- |
 | `node scripts/check.mjs` | 语法、清单与导出、展示元数据、图标，然后在两种载体下跑 mock 回归；末尾的 NOTES 列出合规相关的计数 | 不碰 |
 | `node scripts/harness.mjs [--web]` | 把 `client.js` 装进一个假的 DSH 窗口，检查注册、拒绝路径、视图状态、资源释放 | 不碰 |
-| `node scripts/acceptance.mjs` | 在运行中的 DSH 里逐条验收第 4 节（34 步）；默认在屏幕上的会话里开一个自己的标签页来测，结束后关掉并还原右侧栏、全屏、会话栏和「最近一次设置」 | 碰（见下） |
+| `node scripts/acceptance.mjs` | 在运行中的 DSH 里逐条验收第 4 节（35 步）；默认在屏幕上的会话里开一个自己的标签页来测，结束后关掉并还原右侧栏、全屏、会话栏和「最近一次设置」 | 碰（见下） |
 | `node scripts/host.mjs "<脚本>"` | 在 DSH 的 Host 里跑一段 `async (ctx) => { … }`，用来查状态或做一次性的检查 | 取决于脚本 |
 
 `acceptance.mjs` 的选项：`--list` 只读地列出窗口、会话、标签页和诊断；`--current` 用当前标签页而不是自己开一个（要求它在屏幕上且右侧栏展开，否则需要 `--force`）；`--session ID` 指定会话；`--skip a,b` 按关键词跳过步骤；`--keep` 不还原。需要屏幕的步骤（新开标签页、全屏会话栏、截图）在后台会话上会标成 SKIP，不算失败。

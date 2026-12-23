@@ -38,7 +38,7 @@ window.__ModuleLoader__.load({
     /** Stable identity of this DSH window; a hot reload replaces the implementation, not the window. */
     const CLIENT_ID = (globalThis.__dshSideBrowserWindowId ??= 'w-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36))
     /** Source stamp reported with every poll, to tell which build a window runs. */
-    const BUILD = '2026-12-23.28'
+    const BUILD = '2026-12-23.30'
     const MIN_SIZE = 200
     const MAX_SIZE = 7680
     const MAX_FULLPAGE_HEIGHT = 6000
@@ -972,6 +972,10 @@ window.__ModuleLoader__.load({
     const PROBES = (globalThis.__dshSideBrowserProbe ??= [])
     /** Uncaught errors and rejections of the window since this plugin loaded; diagnostics. */
     const ERRORS = (globalThis.__dshSideBrowserErrors ??= [])
+    // Hot reload keeps globals; an old build's warning must not be attributed to the new build.
+    for (let index = ERRORS.length - 1; index >= 0; index--) {
+      if (ERRORS[index].build !== BUILD) ERRORS.splice(index, 1)
+    }
 
     function recordProbe(result) {
       PROBES.push({ at: new Date().toISOString(), build: BUILD, ...result })
@@ -1983,6 +1987,7 @@ window.__ModuleLoader__.load({
         if (page.automatable) info.guest = await withTimeout(page.execSource(pageCode(SB_DIAG)), 5000).catch((error) => ({ error: messageOf(error) }))
         if (cmd.captures === true && element !== undefined) info.captures = await page.captureReport()
         info.dom = diagnoseDom(this.tabId)
+        info.mainComposer = diagnoseMainComposer()
         return info
       }
 
@@ -2037,6 +2042,22 @@ window.__ModuleLoader__.load({
           what: node.className.split(' ')[0] + (node.getAttribute('aria-label') ? ':' + node.getAttribute('aria-label') : node.tagName === 'SELECT' ? ':' + node.getAttribute('aria-label') : '') + (node.tagName === 'BUTTON' || node.tagName === 'SPAN' ? ':' + (node.textContent || '').trim().slice(0, 8) : ''),
           rect: rectOf(node),
         })),
+      }
+    }
+
+    /** Whether the main conversation composer owns the shared Lexical editor again; diagnostics only. */
+    function diagnoseMainComposer() {
+      const candidates = [...document.querySelectorAll('[data-conversation-content][data-conversation-variant="main"]')]
+      const main = candidates.find((node) => node.closest('[aria-hidden="true"], [inert]') === null) ?? candidates[0]
+      const input = main?.querySelector('[data-composer-input]')
+      if (input == null) return null
+      let bound = false
+      try { bound = input.__lexicalEditor?.getRootElement?.() === input } catch { /* diagnostics stay non-throwing */ }
+      return {
+        sessionId: main.dataset.conversationSession ?? null,
+        bound,
+        valueLength: String(input.textContent ?? '').length,
+        placeholder: main.querySelector('[data-composer-placeholder]') !== null,
       }
     }
 
@@ -2545,6 +2566,42 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * DSH's ComposerContentEditable binds its single Lexical editor to the latest mounted
+     * occurrence. The fullscreen rail mounts a second occurrence; when that occurrence
+     * unmounts its cleanup calls editor.setRootElement(null), leaving the main composer
+     * accepting DOM text that never reaches editor state (hint stays visible, Send sees an
+     * empty draft). Put the same editor back on the main composer after the rail is gone.
+     * @param {string} sessionId - the session whose main composer should own the editor again.
+     * @param {any} [editor] - the editor captured from the rail before it unmounted.
+     * @returns {boolean} whether a detached main composer was rebound.
+     */
+    function restoreMainComposer(sessionId, editor) {
+      const main = [...document.querySelectorAll('[data-conversation-content][data-conversation-variant="main"]')]
+        .find((node) => node.dataset.conversationSession === sessionId)
+      const input = main?.querySelector('[data-composer-input]')
+      if (input == null || input.__lexicalEditor != null) return false
+      let resolved = editor
+      if (resolved == null) {
+        // Recovery for a composer that was already detached when this plugin hot-reloaded:
+        // the DSH component still owns the editor in its props. Read-only lookup, no writes.
+        for (const key of Object.getOwnPropertyNames(input)) {
+          if (!key.startsWith('__reactFiber$')) continue
+          let fiber = input[key]
+          for (let depth = 0; depth < 8 && fiber != null; depth++, fiber = fiber.return) {
+            const candidate = fiber.memoizedProps?.editor
+            if (candidate != null && typeof candidate.setRootElement === 'function') { resolved = candidate; break }
+          }
+          if (resolved != null) break
+        }
+      }
+      if (resolved == null || typeof resolved.setRootElement !== 'function') return false
+      const current = resolved.getRootElement?.()
+      if (current === input) return false
+      if (current != null && current.isConnected) return false
+      try { resolved.setRootElement(input); return true } catch { return false }
+    }
+
+    /**
      * The session's shared Conversation content for the fullscreen rail: the input
      * box, plus the transcript unless the rail is collapsed. It mounts only while
      * the rail is shown, so an ordinary Browser tab never carries a second copy.
@@ -2588,6 +2645,9 @@ window.__ModuleLoader__.load({
       const noticeId = useId()
       const [mountEpoch, setMountEpoch] = useState(0)
       const stageRef = useRef(null)
+      const railBodyRef = useRef(null)
+      const railEditorRef = useRef(undefined)
+      const railActiveRef = useRef(false)
       useLayoutEffect(() => {
         const hide = mount({
           tabId: tab.id, signal: tab.signal, viewportId, initialUrl: initialUrl.current,
@@ -2615,6 +2675,27 @@ window.__ModuleLoader__.load({
       const railWidth = preferences.rail.collapsed ? preferences.rail.collapsedWidth : preferences.rail.width
       const metrics = state.metrics
       const presetIndex = PRESETS.findIndex(([, width, height]) => width === state.viewport.width && height === state.viewport.height)
+
+      // The rail mounts a second Conversation occurrence over the same Lexical editor.
+      // Capture that editor and rebind the main composer after the rail unmounts.
+      useLayoutEffect(() => {
+        if (!railOn) {
+          restoreMainComposer(sessionId)
+          return
+        }
+        railActiveRef.current = true
+        const embedded = railBodyRef.current?.querySelector('[data-composer-input]')
+        if (embedded?.__lexicalEditor != null) railEditorRef.current = embedded.__lexicalEditor
+        return () => {
+          railActiveRef.current = false
+          const editor = railEditorRef.current
+          railEditorRef.current = undefined
+          queueMicrotask(() => {
+            if (railActiveRef.current) return
+            restoreMainComposer(sessionId, editor)
+          })
+        }
+      }, [railOn, sessionId, tab.id])
 
       // The session kit arrives as cached selector hooks, so the rail can call them in its own component.
       const rail = { useSession, useConversation, useSessions, sessionId, renderFactorySlot, openWorkspace }
@@ -2766,7 +2847,7 @@ window.__ModuleLoader__.load({
                 onClick: () => { settings.update((current) => ({ ...current, rail: { ...current.rail, enabled: false } })) },
               }, Icon(PATHS.close)),
             ),
-            h('div', { className: 'sb-rail-body' }, h(RailConversation, { ...rail, collapsed: preferences.rail.collapsed })),
+            h('div', { className: 'sb-rail-body', ref: railBodyRef }, h(RailConversation, { ...rail, collapsed: preferences.rail.collapsed })),
             h('div', {
               className: 'sb-rail-resizer', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': t('rail.resizer'),
               title: t('rail.resizer'),

@@ -580,6 +580,13 @@ try {
     expect(value.fullscreen === false, JSON.stringify(value))
   })
 
+  await step('the main composer reattaches after leaving fullscreen', async () => {
+    needsScreen()
+    const composer = (await send(session, { type: 'diag' })).mainComposer
+    expect(composer?.bound === true, `the main Lexical editor is detached: ${JSON.stringify(composer)}`)
+    return `main composer bound (draft ${composer.valueLength} chars, hint ${composer.placeholder ? 'shown' : 'hidden'})`
+  })
+
   // ── screenshot ──
   await step('browser_screenshot behaves as the window visibility demands', async () => {
     needsScreen()
