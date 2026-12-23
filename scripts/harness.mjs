@@ -80,6 +80,8 @@ async function boot(desktop) {
   // `window` is `globalThis` in a page; the loader stores the definition and the factory runs lazily.
   const sandbox = {
     __ModuleLoader__: { load: (module) => { plugin = module.factory((name) => { if (name === 'react') return React; throw new Error('unexpected require: ' + name) }) } },
+    // The real DSH window does not set this test-only switch; the harness opts in to drive the channel directly.
+    __dshSideBrowserTest: true,
     location: { origin: 'dsh-app://app' }, addEventListener() {}, removeEventListener() {}, innerWidth: 1920, innerHeight: 1078,
     globalThis: null, document, console, setTimeout, clearTimeout, localStorage: { getItem: () => null, setItem() {} },
     AbortController, AbortSignal, ResizeObserver: class { observe() {} disconnect() {} }, Promise, Map, Set, JSON, Math, Date, Number, String, Object, Array, Error, URL,

@@ -10,3 +10,9 @@
         # Optional absolute path of a file that receives Host-side debug lines
         # (every command and result crossing the browser channel). Empty disables it.
         debugLog: ''
+        # Developer diagnostics (the Host-only sideBrowser handle and diag/ui commands).
+        # They are never browser_* tools; set false for a production-only install.
+        development: true
+        # Host-side budgets, in milliseconds. Client-side safety limits stay fixed.
+        holdMs: 25000
+        callTimeoutMs: 60000

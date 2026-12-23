@@ -36,9 +36,10 @@ window.__ModuleLoader__.load({
     const STYLE_ID = 'dsh-side-browser-style'
     const SETTINGS_KEY = 'dsh.side-browser.settings.v1'
     const TABS_PREFIX = 'dsh.side-browser.tabs.v1.'
-    const CLIENT_ID = 'w-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
+    /** Stable identity of this DSH window; a hot reload replaces the implementation, not the window. */
+    const CLIENT_ID = (globalThis.__dshSideBrowserWindowId ??= 'w-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36))
     /** Source stamp reported with every poll, to tell which build a window runs. */
-    const BUILD = '2026-12-23.21'
+    const BUILD = '2026-12-23.23'
     const MIN_SIZE = 200
     const MAX_SIZE = 7680
     const MAX_FULLPAGE_HEIGHT = 6000
@@ -2169,6 +2170,8 @@ window.__ModuleLoader__.load({
     function createChannel({ desktop, tabs, settings, sidebarRight, ensureSession }) {
       const stoppedSignal = new AbortController()
       let stopped = false
+      /** Developer-only commands stay disabled until the Host's poll reply enables them. */
+      let development = true
 
       const sessions = () => {
         const ids = new Set([...tabs.keys()].filter((id) => (tabs.get(id)?.controllers.size ?? 0) > 0))
@@ -2194,6 +2197,7 @@ window.__ModuleLoader__.load({
           try {
             reply = await connection.rpc.call(CHANNEL, 'poll', { client: CLIENT_ID, build: BUILD, desktop, sessions: sessions() }, poll.signal)
             failures = 0
+            if (reply?.ok) development = reply.value?.development !== false
           } catch {
             if (stopped) break
             await delay(Math.min(10000, 1000 * 2 ** Math.min(failures++, 4)))
@@ -2224,6 +2228,9 @@ window.__ModuleLoader__.load({
       }
 
       async function run(command) {
+        if ((command.type === 'diag' || command.type === 'ui') && !development) {
+          throw new Error('Side Browser developer diagnostics are disabled in this profile')
+        }
         const sessionId = command.session
         let session = tabs.get(sessionId)
         if (session === undefined) {
@@ -2612,8 +2619,14 @@ window.__ModuleLoader__.load({
         }
         return session
       }
-      // `uiWorkspace` is optional here: `ctx.get` reads a service without the inject requirement.
-      const openWorkspace = (workspaceId, adopt) => { ctx.get('uiWorkspace')?.openWorkspace(workspaceId, adopt) }
+      // Optional capability: bind it only while its service exists, without making the whole
+      // browser wait for it (web profiles without a workspace opener still show the toolbar).
+      let uiWorkspace
+      ctx.inject(['uiWorkspace'], (scope) => {
+        uiWorkspace = scope.uiWorkspace
+        scope.effect(() => () => { if (uiWorkspace === scope.uiWorkspace) uiWorkspace = undefined }, 'side-browser: optional uiWorkspace')
+      })
+      const openWorkspace = (workspaceId, adopt) => { uiWorkspace?.openWorkspace(workspaceId, adopt) }
       const faceOf = (sessionId) => ({ ...ensureSession(sessionId).face, settings, sidebarRight, openWorkspace })
 
       /** Register the tab body and title for one carrier; leaving the scope disposes every page. */
@@ -2645,8 +2658,16 @@ window.__ModuleLoader__.load({
       ctx.inject(['connection'], (scope) => {
         const channel = createChannel({ desktop, tabs, settings, sidebarRight, ensureSession })
         scope.effect(() => channel.start(scope.connection), 'side-browser: channel')
-        scope.effect(() => () => { globalThis.__dshSideBrowser = undefined }, 'side-browser: debug hook')
-        globalThis.__dshSideBrowser = { clientId: CLIENT_ID, desktop, debug: channel.debug, tabs }
+        // A test-only hook. The offline harness opts in before loading the factory; DSH windows never do.
+        if (globalThis.__dshSideBrowserTest === true) {
+          scope.effect(() => () => {
+            if (globalThis.__dshSideBrowser?.debug === channel.debug) globalThis.__dshSideBrowser = undefined
+          }, 'side-browser: test hook')
+          globalThis.__dshSideBrowser = { clientId: CLIENT_ID, desktop, debug: channel.debug, tabs }
+        } else {
+          // Clear a test hook left by an older build loaded in this same window.
+          globalThis.__dshSideBrowser = undefined
+        }
       })
     }
 

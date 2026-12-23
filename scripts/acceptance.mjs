@@ -202,10 +202,12 @@ try {
 
   // ── what is open ──
   const open = await windows()
+  const hostBuild = (await host.run("return ctx.get('sideBrowser')?.build ?? null")).value
   await step('the Host half of the plugin is active', async () => {
     expect(open !== null, "`ctx.get('sideBrowser')` is undefined: the plugin is not enabled in this profile, or its Host half did not load")
     expect(open.some((item) => item.desktop), 'no DSH desktop window is polling the browser channel')
-    return `${open.length} window(s); build ${[...new Set(open.map((item) => item.build ?? '?'))].join(', ')}`
+    expect(typeof hostBuild === 'string' && hostBuild !== '', 'the Host half reports no build stamp')
+    return `${open.length} window(s); Host ${hostBuild}; window build ${[...new Set(open.map((item) => item.build ?? '?'))].join(', ')}`
   })
   if (open === null || open.length === 0) throw new Error('nothing to test')
 

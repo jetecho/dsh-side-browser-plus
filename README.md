@@ -122,10 +122,15 @@ node scripts/host.mjs "<脚本>"       在 DSH 的 Host 里跑一段 async (ctx)
 ```
 
 - 改 `client.js`：DSH 的 HMR 会自动让已打开的窗口换上新代码（顺手更新文件顶部的 `BUILD`）。
-- 改 `index.js`：Host 半不会因文件变化自动替换，需要在插件页停用再启用一次，或重装。验证方法：诊断结果里的 `build`，以及 `ctx.get('sideBrowser').windows()` 里各窗口上报的 `build`。
-- 行配置 `debugLog` 指向一个文件时，每条命令的收发会追加写入该文件。
+- 改 `index.js`：Host 半不会因文件变化自动替换，需要在插件页停用再启用一次，或用 `plugin_manager` 对 `include:side-browser` 调用 `set_plugin { enabled: true }` 触发重算。验证方法：`ctx.get('sideBrowser').build` 是 Host 版本，`windows()` 里同时有窗口上报的 Client `build` 和 Host `hostBuild`。Host 版本标记是 `index.js` 的 `HOST_BUILD`，改这个文件时同步更新。
+- 行配置：
+  - `debugLog`：非空时指向一个文件，每条命令的收发会追加写入该文件；默认空，关闭日志。
+  - `development`：默认 `true`，启用仅 Host 可访问的 `sideBrowser` 诊断句柄及 `diag` / `ui` 命令；设为 `false` 后不提供该句柄，Client 也拒绝这两类命令，11 个 `browser_*` 工具照常工作。模型没有直接发送 `diag` / `ui` 的工具。
+  - `holdMs`：窗口长轮询最多等待多久，默认 25000，范围 1000–120000。
+  - `callTimeoutMs`：Host 派发命令的默认时限，默认 60000，范围 1000–300000。
+  - Client 的轮询重试间隔、看门狗、截图和输入超时是渲染端的安全边界，仍为固定常量；它们不随 Host 行配置下发，避免窗口端用错单位或误改后失去超时保护。
 
-诊断（仅开发用，没有对应的工具，只能在 Host 侧调用）：
+诊断（仅开发用，没有对应的工具，只能在 Host 侧调用；`development: false` 时不提供 `sideBrowser` 句柄）：
 
 ```js
 const session = ctx.get('sideBrowser').windows().find((w) => w.desktop).sessions[0]
