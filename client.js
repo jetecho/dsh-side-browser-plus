@@ -39,7 +39,7 @@ window.__ModuleLoader__.load({
     /** Stable identity of this DSH window; a hot reload replaces the implementation, not the window. */
     const CLIENT_ID = (globalThis.__dshSideBrowserWindowId ??= 'w-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36))
     /** Source stamp reported with every poll, to tell which build a window runs. */
-    const BUILD = '2026-12-23.40'
+    const BUILD = '2026-12-23.41'
     const MIN_SIZE = 200
     const MAX_SIZE = 7680
     const MAX_FULLPAGE_HEIGHT = 6000
@@ -333,8 +333,25 @@ window.__ModuleLoader__.load({
 /* A plain number box: the value is typed, so the native step buttons stay hidden (arrow keys still step). */
 .sb-number { width: 58px; height: 26px; box-sizing: border-box; padding: 0 6px; color: var(--dsw-alias-label-primary); font: var(--dsw-font-xxs-12); background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); appearance: textfield; }
 .sb-number::-webkit-inner-spin-button, .sb-number::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.sb-select { min-width: 108px; height: 26px; max-width: 170px; box-sizing: border-box; padding: 0 4px; color: var(--dsw-alias-label-primary); font: var(--dsw-font-xxs-12); background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); }
-.sb-number:focus, .sb-select:focus { outline: 1px solid var(--dsw-alias-state-business-primary); outline-offset: -1px; }
+.sb-number:focus { outline: 1px solid var(--dsw-alias-state-business-primary); outline-offset: -1px; }
+/* A drop-down in the shape of the shipped menus: a trigger that names the choice, a compact card under
+   it whose rows take the hover fill and mark the chosen one with a trailing check. The card hangs from
+   the trigger's right edge, which is the safe side in a row whose last control it is. */
+.sb-select { position: relative; display: inline-flex; flex: 0 0 auto; }
+.sb-select-button { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 108px; max-width: 170px; height: 26px; box-sizing: border-box; padding: 0 6px 0 8px; color: var(--dsw-alias-label-primary); font: var(--dsw-font-xxs-12); background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); cursor: pointer; }
+@media (hover: hover) { .sb-select-button:hover { background: var(--dsw-alias-interactive-bg-hover); } }
+.sb-select-button[aria-expanded="true"] { background: var(--dsw-alias-interactive-bg-hover); }
+.sb-select-button:focus-visible { outline: 1px solid var(--dsw-alias-state-business-primary); outline-offset: -1px; }
+.sb-select-value { flex: 1 1 auto; min-width: 0; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.sb-select-caret { flex: 0 0 auto; color: var(--dsw-alias-label-secondary); transition: transform 140ms cubic-bezier(0.2, 0, 0, 1); }
+.sb-select[data-open] .sb-select-caret { transform: rotate(180deg); }
+.sb-select-list { position: absolute; top: calc(100% + 4px); right: 0; z-index: 30; display: flex; flex-direction: column; gap: 1px; min-width: 100%; width: max-content; max-width: min(240px, calc(100vw - 24px)); box-sizing: border-box; padding: 4px; background: var(--dsw-alias-bg-overlay); border-radius: var(--dsw-radius-md); --dsw-elevation-stroke-color: var(--dsw-alias-border-l2); box-shadow: var(--dsw-elevation-prominent, 0 0 0 0.5px var(--dsw-alias-border-l2), 0 6px 16px color-mix(in srgb, var(--dsw-alias-bg-mask-1) 35%, transparent)); animation: sb-pop-in 140ms ease-out; }
+.sb-select-option { display: flex; align-items: center; gap: 12px; min-height: 26px; box-sizing: border-box; padding: 3px 8px; color: var(--dsw-alias-label-primary); font: var(--dsw-font-xxs-12); white-space: nowrap; border-radius: var(--dsw-radius-sm); cursor: pointer; }
+@media (hover: hover) { .sb-select-option:hover { background: var(--dsw-alias-interactive-bg-hover); } }
+/* Arrow keys move real focus, so the row under the keyboard wears the same fill as the pointer's. */
+.sb-select-option:focus-visible { outline: none; background: var(--dsw-alias-interactive-bg-hover); }
+.sb-select-option-label { flex: 1 1 auto; }
+.sb-select-check { display: inline-flex; flex: 0 0 auto; width: 14px; height: 14px; color: var(--dsw-alias-label-primary); }
 .sb-main { position: relative; display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; }
 .sb-stage { position: relative; display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; overflow: auto; background: var(--dsw-alias-bg-layer-2); }
 .sb-progress { position: absolute; top: 0; right: 0; left: 0; z-index: 5; height: 2px; overflow: hidden; pointer-events: none; background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 18%, transparent); }
@@ -393,8 +410,11 @@ window.__ModuleLoader__.load({
 @keyframes sb-progress-slide { from { transform: translateX(-120%); } to { transform: translateX(400%); } }
 @keyframes sb-spin { to { transform: rotate(360deg); } }
 @keyframes sb-chat-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes sb-pop-in { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .sb-progress::after, .sb-spinner, .sb-chat, .sb-chat-fab { animation: none; }
+  .sb-select-list { animation: none; }
+  .sb-select-caret { transition: none; }
   .sb-progress::after { width: 100%; opacity: 0.65; }
 }
 `
@@ -2544,9 +2564,9 @@ window.__ModuleLoader__.load({
 
     // ───────── React: the tab body ─────────
 
-    const Icon = (path, size = 15) => h('svg', {
+    const Icon = (path, size = 15, className) => h('svg', {
       width: size, height: size, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4,
-      strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true',
+      strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', className,
     }, ...(Array.isArray(path) ? path.map((d) => h('path', { key: d, d })) : [h('path', { d: path })]))
     const PATHS = {
       back: 'M10 3.5 5.5 8l4.5 4.5',
@@ -2554,6 +2574,7 @@ window.__ModuleLoader__.load({
       reload: ['M13 8a5 5 0 1 1-1.6-3.7', 'M13.2 2.6v2.8h-2.8'],
       external: ['M6.5 3.5h6v6', 'M12.5 3.5l-9 9'],
       plus: ['M8 3.2v9.6', 'M3.2 8h9.6'],
+      check: 'M3.5 8.5l3 3 6-7',
       chevronDown: 'M4 6.2l4 4 4-4',
       chevronUp: 'M4 9.8l4-4 4 4',
       minimize: 'M3.25 8h9.5',
@@ -2646,6 +2667,80 @@ window.__ModuleLoader__.load({
           onClick: () => onChange(option.value),
           onKeyDown: (event) => { move(event, index) },
         }, option.label)))
+    }
+
+    /**
+     * A drop-down list in the shape of the shipped menus: a trigger that names the chosen option and a
+     * compact card under it. Keys follow a native select: the trigger opens on Enter, Space and the
+     * arrows; inside, the arrows, Home and End move, Enter and Space choose, Escape closes and hands
+     * focus back. A press elsewhere or the window losing focus closes it without taking focus along.
+     * @param {{ label: string, value: string, options: { value: string, label: string }[], onChange: (value: string) => void }} props
+     */
+    function Select({ label, value, options, onChange }) {
+      const [open, setOpen] = useState(false)
+      const rootRef = useRef(null)
+      const listRef = useRef(null)
+      const triggerRef = useRef(null)
+      const current = options.find((option) => option.value === value)
+
+      useEffect(() => {
+        if (!open) return
+        const elsewhere = (event) => { if (rootRef.current?.contains(event.target) !== true) setOpen(false) }
+        const unfocus = () => { setOpen(false) }
+        document.addEventListener('pointerdown', elsewhere, true)
+        window.addEventListener('blur', unfocus)
+        return () => { document.removeEventListener('pointerdown', elsewhere, true); window.removeEventListener('blur', unfocus) }
+      }, [open])
+      // The chosen row (or the first) takes focus as the card opens, so the arrows work at once.
+      useLayoutEffect(() => {
+        if (!open) return
+        const list = listRef.current
+        const row = list?.querySelector('[aria-selected="true"]') ?? list?.firstElementChild
+        row?.focus()
+      }, [open])
+      const close = (restoreFocus) => {
+        setOpen(false)
+        if (restoreFocus) triggerRef.current?.focus()
+      }
+      const choose = (option) => {
+        if (option.value !== value) onChange(option.value)
+        close(true)
+      }
+      const triggerKeys = (event) => {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setOpen(true) }
+      }
+      const listKeys = (event) => {
+        const rows = [...(listRef.current?.children ?? [])]
+        const index = rows.indexOf(document.activeElement)
+        let next
+        if (event.key === 'ArrowDown') next = (index + 1) % rows.length
+        else if (event.key === 'ArrowUp') next = (index - 1 + rows.length) % rows.length
+        else if (event.key === 'Home') next = 0
+        else if (event.key === 'End') next = rows.length - 1
+        else if (event.key === 'Escape') { event.preventDefault(); close(true); return }
+        else if (event.key === 'Tab') { setOpen(false); return }
+        else return
+        event.preventDefault()
+        rows[next]?.focus()
+      }
+      return h('div', { className: 'sb-select', ref: rootRef, 'data-open': open ? '' : undefined },
+        h('button', {
+          type: 'button', className: 'sb-select-button', ref: triggerRef, title: label,
+          'aria-label': current === undefined ? label : `${label}: ${current.label}`, 'aria-haspopup': 'listbox', 'aria-expanded': open,
+          onClick: () => { setOpen(!open) }, onKeyDown: triggerKeys,
+        }, h('span', { className: 'sb-select-value' }, current?.label ?? ''), Icon(PATHS.chevronDown, 12, 'sb-select-caret')),
+        open ? h('div', {
+          className: 'sb-select-list', role: 'listbox', 'aria-label': label, ref: listRef, onKeyDown: listKeys,
+          // Focus leaving the list for good (into the page, which takes the embedder's pointer events with it) closes it.
+          onBlur: (event) => { if (rootRef.current?.contains(event.relatedTarget) !== true) setOpen(false) },
+        },
+          options.map((option) => h('div', {
+            key: option.value, role: 'option', 'aria-selected': option.value === value, tabIndex: -1, className: 'sb-select-option',
+            onClick: () => { choose(option) },
+            onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(option) } },
+          }, h('span', { className: 'sb-select-option-label' }, option.label),
+            option.value === value ? Icon(PATHS.check, 14, 'sb-select-check') : h('span', { className: 'sb-select-check', 'aria-hidden': 'true' }))),
+        ) : null)
     }
 
     function useAddressDraft(url, revision) {
@@ -2972,19 +3067,17 @@ window.__ModuleLoader__.load({
           ),
           h('span', { className: 'sb-field' },
             t('size.scale'),
-            h('select', {
-              className: 'sb-select', 'aria-label': t('size.scale'), title: t('size.scale'),
+            h(Select, {
+              label: t('size.scale'),
               value: typeof state.viewport.scale === 'number' ? 'percent' : state.viewport.scale,
-              onChange: (event) => {
-                const value = event.currentTarget.value
-                setView(tab.id, { scale: value === 'percent' ? 100 : value })
-              },
-            },
-              h('option', { value: 'fit' }, t('size.scale.fit')),
-              h('option', { value: 'width' }, t('size.scale.width')),
-              h('option', { value: 'actual' }, t('size.scale.actual')),
-              h('option', { value: 'percent' }, t('size.scale.percent')),
-            ),
+              options: [
+                { value: 'fit', label: t('size.scale.fit') },
+                { value: 'width', label: t('size.scale.width') },
+                { value: 'actual', label: t('size.scale.actual') },
+                { value: 'percent', label: t('size.scale.percent') },
+              ],
+              onChange: (scale) => { setView(tab.id, { scale: scale === 'percent' ? 100 : scale }) },
+            }),
             typeof state.viewport.scale === 'number'
               ? h(NumberField, {
                 label: t('size.scale.percent'), value: state.viewport.scale, min: 5, max: 400,
