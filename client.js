@@ -38,7 +38,7 @@ window.__ModuleLoader__.load({
     /** Stable identity of this DSH window; a hot reload replaces the implementation, not the window. */
     const CLIENT_ID = (globalThis.__dshSideBrowserWindowId ??= 'w-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36))
     /** Source stamp reported with every poll, to tell which build a window runs. */
-    const BUILD = '2026-12-23.30'
+    const BUILD = '2026-12-23.31'
     const MIN_SIZE = 200
     const MAX_SIZE = 7680
     const MAX_FULLPAGE_HEIGHT = 6000
@@ -331,7 +331,7 @@ window.__ModuleLoader__.load({
 .sb-number { width: 58px; height: 26px; box-sizing: border-box; padding: 0 6px; color: var(--dsw-alias-label-primary); font: var(--dsw-font-xxs-12); background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); }
 .sb-select { min-width: 108px; height: 26px; max-width: 170px; box-sizing: border-box; padding: 0 4px; color: var(--dsw-alias-label-primary); font: var(--dsw-font-xxs-12); background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); }
 .sb-number:focus, .sb-select:focus { outline: 1px solid var(--dsw-alias-state-business-primary); outline-offset: -1px; }
-.sb-main { display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; }
+.sb-main { position: relative; display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; }
 .sb-stage { position: relative; display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; overflow: auto; background: var(--dsw-alias-bg-layer-2); }
 .sb-progress { position: absolute; top: 0; right: 0; left: 0; z-index: 5; height: 2px; overflow: hidden; pointer-events: none; background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 18%, transparent); }
 .sb-progress::after { position: absolute; top: 0; bottom: 0; left: 0; width: 35%; content: ''; background: var(--dsw-alias-state-business-primary); animation: sb-progress-slide 1.15s ease-in-out infinite; }
@@ -356,9 +356,9 @@ window.__ModuleLoader__.load({
 .sb-rail-resizer { position: absolute; top: 0; bottom: 0; left: -3px; z-index: 4; width: 6px; cursor: col-resize; }
 .sb-rail-resizer:hover { background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 35%, transparent); }
 .sb-rail-resizer:focus-visible { outline: 1px solid var(--dsw-alias-state-business-primary); outline-offset: 1px; background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 35%, transparent); }
-.sb-activity { display: flex; flex: 0 0 auto; gap: 6px; align-items: center; padding: 4px 10px; color: var(--dsw-alias-label-secondary); font: var(--dsw-font-xxxs-11); background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 7%, transparent); border-bottom: 0.5px solid var(--dsw-alias-border-l3); }
-.sb-activity-idle { height: 0; padding: 0; overflow: hidden; background: transparent; border-bottom: 0; }
-.sb-spinner { flex: 0 0 auto; width: 10px; height: 10px; border: 1.5px solid color-mix(in srgb, var(--dsw-alias-state-business-primary) 28%, transparent); border-top-color: var(--dsw-alias-state-business-primary); border-radius: 50%; animation: sb-spin 0.8s linear infinite; }
+.sb-activity { position: absolute; top: 10px; left: calc((100% - var(--sb-rail-width, 0px)) / 2); z-index: 12; display: flex; gap: 6px; align-items: center; box-sizing: border-box; max-width: calc(100% - var(--sb-rail-width, 0px) - 24px); padding: 4px 12px; color: var(--dsw-alias-tooltip-label); font: var(--dsw-font-xxs-12); white-space: nowrap; pointer-events: none; user-select: none; background: var(--dsw-alias-tooltip-bg); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 999px; transform: translateX(-50%); }
+.sb-activity-idle { visibility: hidden; opacity: 0; }
+.sb-spinner { flex: 0 0 auto; width: 10px; height: 10px; border: 1.5px solid color-mix(in srgb, currentColor 28%, transparent); border-top-color: currentColor; border-radius: 50%; animation: sb-spin 0.8s linear infinite; }
 .sb-title-icon { flex: 0 0 auto; margin-right: 4px; }
 .sb-hidden { display: none !important; }
 /* Mirrors the shipped Sidebar Browser's rule: native guest input must not consume a docking gesture's window events. */
@@ -2803,15 +2803,15 @@ window.__ModuleLoader__.load({
               : null,
           ),
         ) : null,
-        h('div', {
-          className: commandBusy ? 'sb-activity' : 'sb-activity sb-activity-idle', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true',
-          'data-command-type': commandBusy ? activity.type : undefined,
-        }, commandBusy ? h(React.Fragment, null, h('span', { className: 'sb-spinner', 'aria-hidden': 'true' }), t('activity.command')) : null),
         state.addressFailure !== undefined ? h('div', { className: 'sb-notice', role: 'alert', id: noticeId }, t(`error.${state.addressFailure}`)) : null,
         frame.error !== undefined ? h('div', { className: 'sb-notice', role: 'status' }, frame.error.code !== undefined && frame.error.description !== undefined
           ? t('load.failed.detail', { code: String(frame.error.code), description: frame.error.description })
           : t('load.failed')) : null,
-        h('div', { className: 'sb-main' },
+        h('div', { className: 'sb-main', style: { '--sb-rail-width': railOn ? `${railWidth}px` : '0px' } },
+          h('div', {
+            className: commandBusy ? 'sb-activity' : 'sb-activity sb-activity-idle', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true',
+            'data-command-type': commandBusy ? activity.type : undefined,
+          }, commandBusy ? h(React.Fragment, null, h('span', { className: 'sb-spinner', 'aria-hidden': 'true' }), t('activity.command')) : null),
           h('div', { className: 'sb-stage', ref: stageRef, 'data-side-browser-stage': '', 'aria-busy': frame.loading ? 'true' : undefined },
             frame.loading ? h('div', { className: 'sb-progress', role: 'progressbar', 'aria-label': t('loading'), 'aria-valuetext': t('loading') }) : null,
             h('div', { id: viewportId, className: 'sb-viewport' }),
