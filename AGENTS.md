@@ -17,16 +17,18 @@
 | 文件 | 作用 |
 | --- | --- |
 | `index.js` | Host 半：注册工具，维护「哪个窗口能驱动哪个会话」的命令队列，截图转成图片附件 |
-| `client.js` | Client 半（约 2600 行）：接管 `browser` 标签页类型、`<webview>` 载体、页面自动化、自由尺寸布局、会话栏、工具栏 |
-| `cordis.patch.yml` | Loader 行（`id: side-browser`，配置项 `debugLog`） |
+| `client.js` | Client 半（约 2900 行）：接管 `browser` 标签页类型、`<webview>` 载体、页面自动化、自由尺寸布局、会话栏、工具栏 |
+| `cordis.patch.yml` | Loader 行（`id: side-browser`，配置项见 `index.js` 的 `Config`） |
 | `locale/zh.json`、`locale/en.json`、`icon.svg` | 插件页的名称、简介、图标 |
 | `scripts/` | 开发用：离线检查、mock 回归、在运行中的 DSH 里验收（见第 8 节） |
+
+**2026-12-23 深度适配后的现状（`feat/dsh-conformance`）**：第 7 节工作项 7.1–7.6 已完成，提交见 `git log`，具体行为与验证结论见 `README.md`。要点：Host 导出 `Config`（`debugLog`、`development`、`holdMs`、`callTimeoutMs`），工具注册纳入 `ctx.effect`；`globalThis.__dshSideBrowser` 只在离线 harness 设置 `__dshSideBrowserTest` 时安装，`development: false` 不提供 `sideBrowser` 服务并拒绝 `diag` / `ui`；Client `BUILD` 与 Host `HOST_BUILD` 分别上报，`windows()` 同时带 `build` 和 `hostBuild`；每标签视图随地址保存在 `localStorage`（不使用内部 Client store 包）；`client.js` 因 `client-modules` 拒绝自有相对 `require` 保持单文件、分段加 JSDoc；`index.js` 与 `client.js` 均带 JSDoc 类型。
 
 ## 2. 动手前必须知道：这个目录是「活」的
 
 它正被用户运行中的 DSH 以 `link:D:\dsh_ext\dsh-side-browser-like-zcode` 链接（profile `desktop`）：
 
-- **每次保存 `client.js`，所有打开的 DSH 窗口立刻热更新**：插件实例重建，每个浏览器标签页重新挂载。页面会自动回来，但各标签页的视图会回到「最近一次设置」（见 7.4）。
+- **每次保存 `client.js`，所有打开的 DSH 窗口立刻热更新**：插件实例重建，每个浏览器标签页重新挂载。页面会自动回来，各标签页的模式、宽高和缩放从逐标签的持久化记录恢复（见 README）。
 - **改 `index.js` 不会自动生效**：要让 profile 重算一次（`plugin_manager` 对这一行 `set_plugin` `enabled: true`，或停用再启用）。
 - 所以**每一次保存都必须让文件可运行**。大改动分步做，每步之后跑 `node scripts/check.mjs`。
 - 你就在这个 DSH 里工作，用户看着你的会话。测试只用 http://127.0.0.1:5173/；不要动用户其它的会话和标签页。
@@ -118,7 +120,7 @@
 | constants | `NS`、`ID`、`KIND`、`CHANNEL`、`BUILD`（改这个文件时顺手更新）、尺寸上下限、超时 |
 | copy | `ZH` / `EN` 文案表，经 `ctx.locale` 使用 |
 | styles | `CSS`：全部类名带 `sb-` 前缀，颜色只用 `--dsw-*` 令牌 |
-| settings and saved addresses | 视图默认值和会话栏设置（`localStorage`）、每个会话的标签页地址 |
+| settings and saved addresses | 视图默认值、会话栏设置与每个会话的标签页地址/视图（`localStorage`） |
 | scripts that run inside the guest page | `SB_SNAPSHOT`、`SB_SCROLL`、`SB_MATCH` 等 |
 | carriers | `ElectronPage`（真实输入、截图）和 `IframePage`（网页端回退，只能跑脚本） |
 | one tab | `TabController`：一个标签页的状态、布局、自动化、诊断 |
@@ -131,7 +133,7 @@
 
 命令类型（通道上的 `type`）：`tabs`、`navigate`、`viewport`、`snapshot`、`click`、`type`、`press`、`scroll`、`wait`、`screenshot`、`evaluate`，以及只供开发用的 `diag` 和 `ui`。
 
-## 7. 与 DSH 规范的差距（工作项）
+## 7. 交接时的规范差距（当前分支已完成，保留作复核清单）
 
 按建议的先后排列。每项后面的「依据」指 `dsh-doc` 里的文件。动每一项之前，先用 `cordis_inspect` 核对当前的接口；装好的 DSH 才是权威。
 
