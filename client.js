@@ -39,7 +39,7 @@ window.__ModuleLoader__.load({
     /** Stable identity of this DSH window; a hot reload replaces the implementation, not the window. */
     const CLIENT_ID = (globalThis.__dshSideBrowserWindowId ??= 'w-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36))
     /** Source stamp reported with every poll, to tell which build a window runs. */
-    const BUILD = '2026-12-23.38'
+    const BUILD = '2026-12-23.39'
     const MIN_SIZE = 200
     const MAX_SIZE = 7680
     const MAX_FULLPAGE_HEIGHT = 6000
@@ -369,9 +369,12 @@ window.__ModuleLoader__.load({
 .sb-chat { position: absolute; right: ${CHAT_INSET}px; bottom: ${CHAT_INSET}px; z-index: 10; display: flex; flex-direction: column; box-sizing: border-box; min-width: 0; max-width: calc(100% - ${CHAT_INSET * 2}px); max-height: calc(100% - ${CHAT_INSET * 2}px); overflow: hidden; background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 10px; box-shadow: 0 8px 24px color-mix(in srgb, var(--dsw-alias-bg-mask-1) 60%, transparent), 0 1px 3px color-mix(in srgb, var(--dsw-alias-bg-mask-1) 40%, transparent); transform-origin: 100% 100%; animation: sb-chat-in 160ms cubic-bezier(0.2, 0, 0, 1); }
 /* Expanded: as tall as chosen, but never more than 85% of the page area so the page stays visible. */
 .sb-chat-expanded { height: min(var(--sb-chat-height, 560px), 85%); }
-/* The launcher the card folds to: a round button that covers nothing of the page. */
-.sb-chat-fab { position: absolute; right: ${CHAT_INSET}px; bottom: ${CHAT_INSET}px; z-index: 10; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; box-sizing: border-box; padding: 0; color: var(--dsw-alias-label-on-color); background: var(--dsw-alias-state-business-primary); border: 0; border-radius: 50%; box-shadow: 0 6px 16px color-mix(in srgb, var(--dsw-alias-bg-mask-1) 55%, transparent), 0 0 0 0.5px color-mix(in srgb, var(--dsw-alias-label-on-color) 18%, transparent); cursor: pointer; transform-origin: 100% 100%; animation: sb-chat-in 160ms cubic-bezier(0.2, 0, 0, 1); }
-@media (hover: hover) { .sb-chat-fab:hover { background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 86%, var(--dsw-alias-label-primary)); } }
+/* The launcher the card folds to: a round button that covers nothing of the page. It wears the card's
+   own surface with the icon in the primary label color, so it follows the theme (a black button with a
+   white icon in the dark theme, a white button with a black icon in the light one) instead of the
+   business accent; the thin ring in the label color keeps it readable over a page of either shade. */
+.sb-chat-fab { position: absolute; right: ${CHAT_INSET}px; bottom: ${CHAT_INSET}px; z-index: 10; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; box-sizing: border-box; padding: 0; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); border: 0; border-radius: 50%; box-shadow: 0 6px 16px color-mix(in srgb, var(--dsw-alias-bg-mask-1) 55%, transparent), 0 0 0 0.5px color-mix(in srgb, var(--dsw-alias-label-primary) 18%, transparent); cursor: pointer; transform-origin: 100% 100%; animation: sb-chat-in 160ms cubic-bezier(0.2, 0, 0, 1); }
+@media (hover: hover) { .sb-chat-fab:hover { background: color-mix(in srgb, var(--dsw-alias-bg-base) 86%, var(--dsw-alias-label-primary)); } }
 .sb-chat-fab:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 2px; }
 /* Its badge: a small ring while the session runs, a solid dot once content was missed. */
 .sb-chat-fab-badge { position: absolute; top: -3px; right: -3px; display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; box-sizing: border-box; color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-bg-base); border-radius: 50%; box-shadow: 0 0 0 1.5px var(--dsw-alias-bg-base); }
