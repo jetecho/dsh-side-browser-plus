@@ -62,8 +62,8 @@
 **全屏聊天浮窗**（2026-12-23 起替代右侧会话栏；全屏按钮用 DSH 侧边栏自带的，插件不再提供）
 
 8. 全屏时页面右下角悬浮着当前会话的输入框，里面有可输入的编辑器；卡片压在页面上，页面区域保持整个宽度。▲
-9. 折叠（默认）只有标题行和输入框，标题行显示聊天情况；点箭头展开会话内容，再点收回；整个浮窗可隐藏，工具栏的面板按钮能叫回来。▲
-10. 拖动卡片左边缘调宽，展开后拖上边缘调高；宽高各记各的；浮窗只在全屏且开启时挂载。会话从浮窗开始运行时自动展开；运行中收起后，本轮结束亮「有新内容」小点。
+9. 三种姿态（`settings.chat.state`）：`button` 只剩一个聊天图标的圆钮（运行中带转圈、有新内容带小点，点开卡片）；`compact`（默认）标题行 + 输入框，标题行显示聊天情况；`expanded` 展开会话内容。箭头在 compact / expanded 之间切换，× 收成 button——**不是隐藏**，所以再次全屏一定还能点开。工具栏的面板按钮才整体隐藏 / 叫回（`enabled`）。▲
+10. 拖动卡片左边缘调宽，展开后拖上边缘调高；宽高各记各的；浮窗只在全屏且开启时挂载。会话从紧凑态开始运行时自动展开；不在展开态时本轮结束亮「有新内容」小点（圆钮和箭头上都有）。
 11. 全屏时主区域的会话被盖住，同一时刻只有一个输入框可见，两处绑定同一份输入状态。
 
 **聊天控制**
@@ -108,7 +108,7 @@
 - cordis 规则：读取不在插件 `inject` 列表里的服务会抛 `cannot get property "x" without inject`。可选服务用 `ctx.get('x')`，或写进 `ctx.inject([...], scope => …)`。
 - `sidebarRightTabs.register({ kind: 'browser', priority: 'extension' })` 接管同一种类；卸载后内置实现恢复。`browser.new` 快捷键始终归内置实现。
 - 每个 `scope: 'session'` 的插槽组件（包括 `sidebar.right.pane.tab`）都收到 `useSession`、`sessionId`、`useConversation`、`useSessions`、`renderFactorySlot` 这些 props；它们是缓存过的闭包，可以在子组件里调用。
-- `conversation.content` 的 composer 在同一时刻只把一个 Lexical editor 绑定到最后一个挂载的实例。聊天浮窗（`ChatCard`）挂载 embedded 实例会接管根节点；`ChatCard` 卸载时的微任务会调 `restoreMainComposer()` 把同一个 editor 重绑回本会话的 `main` composer（模块级计数 `chatCards` 保证还有别的卡片挂着时不抢），否则 DOM 里能输入但 editor 状态为空，hint 不消失、发送无效。没有卡片挂着时 `BrowserBody` 也会调它，插件热更新时若主 composer 已失联，该函数会从 React 组件属性找回同一 editor。
+- `conversation.content` 的 composer 在同一时刻只把一个 Lexical editor 绑定到最后一个挂载的实例。聊天卡片（`ChatFloat` 在 `state !== 'button'` 时渲染）挂载 embedded 实例会接管根节点；卡片收成圆钮或卸载时的微任务会调 `restoreMainComposer()` 把同一个 editor 重绑回本会话的 `main` composer（模块级计数 `chatCards` 保证还有别的卡片挂着时不抢），否则 DOM 里能输入但 editor 状态为空，hint 不消失、发送无效。没有卡片挂着时 `BrowserBody` 也会调它，插件热更新时若主 composer 已失联，该函数会从 React 组件属性找回同一 editor。
 - `conversation.content` 的 `views` 本地插槽决定折叠：传返回 `null` 的组件就只剩输入框。插槽出口和 `conversation.hero.frame` 层都是 `display: contents`（零尺寸盒），量会话内容要量 `[data-slot="conversation.session"] > *`，`diagnoseDom().transcript.view` 就是它。
 - Host ↔ Client 用 `ctx.connection.rpc` 的自定义通道 `/side-browser`，只有 Owner 能调用；窗口长轮询领命令、再回传结果。
 - 注入到页面里的脚本（`SB_*`）靠 `toString()` 序列化后送进 guest，所以必须是自包含的函数，不能引用闭包变量。
@@ -129,7 +129,7 @@
 | one tab | `TabController`：一个标签页的状态、布局、自动化、诊断 |
 | one session's tabs | `createSessionTabs`：标签页集合、`face`（插槽拿到的对象）、`command(cmd)` 命令分发 |
 | command channel | 长轮询循环、看门狗、`run(command)` |
-| React | 工具栏、地址栏、`ChatCard`（浮窗：状态行、展开、拖拽）、`ChatConversation`、`BrowserBody`、`BrowserTitle` |
+| React | 工具栏、地址栏、`ChatFloat`（圆钮 / 紧凑卡片 / 展开卡片：状态、拖拽）、`ChatConversation`、`BrowserBody`、`BrowserTitle` |
 | plugin entry | `inject`、`apply(ctx)`：登记资源、注册标签页类型和两个插槽 |
 
 `index.js`：`Bridge`（`handle` / `poll` / `result` / `send` / `window` / `pick`）、`createTools`（11 个工具定义）、`apply`（登记通道、注册工具、提供 `sideBrowser` 服务）。
@@ -199,7 +199,7 @@
 | --- | --- | --- |
 | `node scripts/check.mjs` | 语法、清单与导出、展示元数据、图标，然后在两种载体下跑 mock 回归；末尾的 NOTES 列出合规相关的计数 | 不碰 |
 | `node scripts/harness.mjs [--web]` | 把 `client.js` 装进一个假的 DSH 窗口，检查注册、拒绝路径、视图状态、资源释放 | 不碰 |
-| `node scripts/acceptance.mjs` | 在运行中的 DSH 里逐条验收第 4 节（35 步）；默认在屏幕上的会话里开一个自己的标签页来测，结束后关掉并还原右侧栏、全屏、聊天浮窗和「最近一次设置」 | 碰（见下） |
+| `node scripts/acceptance.mjs` | 在运行中的 DSH 里逐条验收第 4 节（36 步）；默认在屏幕上的会话里开一个自己的标签页来测，结束后关掉并还原右侧栏、全屏、聊天浮窗和「最近一次设置」 | 碰（见下） |
 | `node scripts/host.mjs "<脚本>"` | 在 DSH 的 Host 里跑一段 `async (ctx) => { … }`，用来查状态或做一次性的检查 | 取决于脚本 |
 
 `acceptance.mjs` 的选项：`--list` 只读地列出窗口、会话、标签页和诊断；`--current` 用当前标签页而不是自己开一个（要求它在屏幕上且右侧栏展开，否则需要 `--force`）；`--session ID` 指定会话；`--skip a,b` 按关键词跳过步骤；`--keep` 不还原。需要屏幕的步骤（新开标签页、全屏聊天浮窗、截图）在后台会话上会标成 SKIP，不算失败。它走 Inspector（127.0.0.1:9230），Inspector 由「Developer tools」套件提供，在插件页被停用时脚本会在第一步报 `does not answer`——这是 profile 的状态，不要擅自改回去，问用户。

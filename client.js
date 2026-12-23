@@ -39,7 +39,7 @@ window.__ModuleLoader__.load({
     /** Stable identity of this DSH window; a hot reload replaces the implementation, not the window. */
     const CLIENT_ID = (globalThis.__dshSideBrowserWindowId ??= 'w-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36))
     /** Source stamp reported with every poll, to tell which build a window runs. */
-    const BUILD = '2026-12-23.35'
+    const BUILD = '2026-12-23.36'
     const MIN_SIZE = 200
     const MAX_SIZE = 7680
     const MAX_FULLPAGE_HEIGHT = 6000
@@ -235,6 +235,8 @@ window.__ModuleLoader__.load({
       'size.hint': '自由尺寸：页面按 {w} × {h} 布局，再缩放显示。',
       'chat.show': '显示聊天浮窗',
       'chat.hide': '隐藏聊天浮窗',
+      'chat.open': '打开聊天浮窗',
+      'chat.fold': '收起成悬浮按钮',
       'chat.expand': '展开会话内容',
       'chat.collapse': '收起会话内容，只留输入框',
       'chat.title': '当前会话',
@@ -289,6 +291,8 @@ window.__ModuleLoader__.load({
       'size.hint': 'Free size: the page lays out at {w} × {h} and is scaled for display.',
       'chat.show': 'Show the floating chat',
       'chat.hide': 'Hide the floating chat',
+      'chat.open': 'Open the chat',
+      'chat.fold': 'Fold to a floating button',
       'chat.expand': 'Expand the conversation',
       'chat.collapse': 'Collapse to the input box',
       'chat.title': 'Current session',
@@ -369,6 +373,14 @@ window.__ModuleLoader__.load({
 .sb-chat { position: absolute; right: ${CHAT_INSET}px; bottom: ${CHAT_INSET}px; z-index: 10; display: flex; flex-direction: column; box-sizing: border-box; min-width: 0; max-width: calc(100% - ${CHAT_INSET * 2}px); max-height: calc(100% - ${CHAT_INSET * 2}px); overflow: hidden; background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 10px; box-shadow: 0 8px 24px color-mix(in srgb, var(--dsw-alias-bg-mask-1) 60%, transparent), 0 1px 3px color-mix(in srgb, var(--dsw-alias-bg-mask-1) 40%, transparent); transform-origin: 100% 100%; animation: sb-chat-in 160ms cubic-bezier(0.2, 0, 0, 1); }
 /* Expanded: as tall as chosen, but never more than 85% of the page area so the page stays visible. */
 .sb-chat-expanded { height: min(var(--sb-chat-height, 560px), 85%); }
+/* The launcher the card folds to: a round button that covers nothing of the page. */
+.sb-chat-fab { position: absolute; right: ${CHAT_INSET}px; bottom: ${CHAT_INSET}px; z-index: 10; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; box-sizing: border-box; padding: 0; color: var(--dsw-alias-label-on-color); background: var(--dsw-alias-state-business-primary); border: 0; border-radius: 50%; box-shadow: 0 6px 16px color-mix(in srgb, var(--dsw-alias-bg-mask-1) 55%, transparent), 0 0 0 0.5px color-mix(in srgb, var(--dsw-alias-label-on-color) 18%, transparent); cursor: pointer; transform-origin: 100% 100%; animation: sb-chat-in 160ms cubic-bezier(0.2, 0, 0, 1); }
+@media (hover: hover) { .sb-chat-fab:hover { background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 86%, var(--dsw-alias-label-primary)); } }
+.sb-chat-fab:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 2px; }
+/* Its badge: a small ring while the session runs, a solid dot once content was missed. */
+.sb-chat-fab-badge { position: absolute; top: -3px; right: -3px; display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; box-sizing: border-box; color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-bg-base); border-radius: 50%; box-shadow: 0 0 0 1.5px var(--dsw-alias-bg-base); }
+.sb-chat-fab-badge[data-badge='unread'] { background: var(--dsw-alias-state-business-primary); }
+.sb-chat-fab-badge .sb-spinner { width: 8px; height: 8px; }
 .sb-chat-head { position: relative; display: flex; flex: 0 0 auto; align-items: center; gap: 4px; height: 36px; box-sizing: border-box; padding: 0 6px 0 12px; border-bottom: 0.5px solid var(--dsw-alias-border-l3); }
 .sb-chat-title { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--dsw-alias-label-secondary); font: var(--dsw-font-xxs-12); text-overflow: ellipsis; white-space: nowrap; }
 .sb-chat-status { display: inline-flex; flex: 0 0 auto; gap: 4px; align-items: center; color: var(--dsw-alias-label-secondary); font: var(--dsw-font-xxxs-11); white-space: nowrap; }
@@ -393,7 +405,7 @@ window.__ModuleLoader__.load({
 @keyframes sb-spin { to { transform: rotate(360deg); } }
 @keyframes sb-chat-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .sb-progress::after, .sb-spinner, .sb-chat { animation: none; }
+  .sb-progress::after, .sb-spinner, .sb-chat, .sb-chat-fab { animation: none; }
   .sb-progress::after { width: 100%; opacity: 0.65; }
 }
 `
@@ -445,11 +457,22 @@ window.__ModuleLoader__.load({
         sizePicked: source.sizePicked === true,
         chat: {
           enabled: chat.enabled !== false,
-          expanded: chat.expanded === true,
+          state: chatState(chat),
           width: clamp(int(chat.width, 420), CHAT_MIN_WIDTH, CHAT_MAX_WIDTH),
           height: clamp(int(chat.height, 560), CHAT_MIN_HEIGHT, CHAT_MAX_HEIGHT),
         },
       }
+    }
+
+    /**
+     * The chat's posture while fullscreen: `button` shows only the launcher, `compact` the status and
+     * input, `expanded` the transcript above them. Records from before the launcher existed only said
+     * whether the card was expanded.
+     * @returns {'button'|'compact'|'expanded'}
+     */
+    function chatState(chat) {
+      if (chat.state === 'button' || chat.state === 'compact' || chat.state === 'expanded') return chat.state
+      return chat.expanded === true ? 'expanded' : 'compact'
     }
 
     function loadSettings() {
@@ -2088,6 +2111,7 @@ window.__ModuleLoader__.load({
       const root = document.querySelector(`[data-side-browser-tab="${tabId}"]`)
       if (root === null) return { mounted: false }
       const chat = root.querySelector('[data-side-browser-chat]')
+      const button = root.querySelector('[data-side-browser-chat-button]')
       const conversation = chat?.querySelector('[data-conversation-content]') ?? null
       const seat = chat?.querySelector('[data-composer-seat]') ?? null
       const editor = seat?.querySelector('textarea, [contenteditable="true"], [role="textbox"]') ?? null
@@ -2105,6 +2129,7 @@ window.__ModuleLoader__.load({
           state: chat.dataset.sideBrowserChat, rect: rectOf(chat), status: chat.querySelector('.sb-chat-status')?.textContent ?? null,
           resizers: [...chat.querySelectorAll('.sb-chat-resize')].map((node) => ({ axis: node.className.includes('-x') ? 'x' : 'y', now: node.getAttribute('aria-valuenow'), min: node.getAttribute('aria-valuemin'), max: node.getAttribute('aria-valuemax') })),
         },
+        chatButton: button == null ? null : { rect: rectOf(button), label: button.getAttribute('aria-label'), badge: button.querySelector('.sb-chat-fab-badge')?.dataset.badge ?? null },
         conversation: conversation === null ? null : { variant: conversation.dataset.conversationVariant, rect: rectOf(conversation) },
         composerSeat: rectOf(seat),
         editor: editor === null ? 'no editor inside the composer seat' : rectOf(editor),
@@ -2544,6 +2569,7 @@ window.__ModuleLoader__.load({
       chevronUp: 'M4 9.8l4-4 4 4',
       close: ['M4.2 4.2l7.6 7.6', 'M11.8 4.2l-7.6 7.6'],
       globe: ['M8 1.75a6.25 6.25 0 1 0 0 12.5A6.25 6.25 0 0 0 8 1.75z', 'M1.9 8h12.2', 'M8 1.9c1.7 1.7 2.5 3.8 2.5 6.1S9.7 12.4 8 14.1C6.3 12.4 5.5 10.3 5.5 8S6.3 3.6 8 1.9z'],
+      chat: ['M2.75 2.75h10.5a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H7.25L4 13.5v-2.25H2.75a1 1 0 0 1-1-1V3.75a1 1 0 0 1 1-1z', 'M5.25 6.25h5.5', 'M5.25 8.5h3'],
     }
 
     /**
@@ -2720,48 +2746,53 @@ window.__ModuleLoader__.load({
     let chatCards = 0
 
     /**
-     * The fullscreen chat card: the current session's status and input box over the
-     * bottom-right corner of the page, and the transcript above them once unfolded. It
-     * mounts only while fullscreen with the card enabled. Its left edge sets the width and,
-     * once unfolded, its top edge the height; both are remembered for the window.
-     * @param {{
-     *   useSession: Function, useConversation: Function, useSessions: Function, sessionId: string,
-     *   renderFactorySlot: Function, openWorkspace: Function, settings: any, t: Function,
-     *   stage: { current: Element | null },
-     * }} props
-     */
-    function ChatCard({ useSession, useConversation, useSessions, sessionId, renderFactorySlot, openWorkspace, settings, t, stage }) {
+     * The fullscreen chat, over the bottom-right corner of the page: a round launcher button
+     * that covers nothing, and once opened a card with the current session's status and input
+     * box, plus the transcript above them while expanded. It mounts only while fullscreen with
+     * the chat enabled. The card's left edge sets the width and, once expanded, its top edge
+     * the height; both are remembered for the window.
+    * @param {{
+    *   useSession: Function, useConversation: Function, useSessions: Function, sessionId: string,
+    *   renderFactorySlot: Function, openWorkspace: Function, settings: any, t: Function,
+    *   stage: { current: Element | null },
+    * }} props
+    */
+    function ChatFloat({ useSession, useConversation, useSessions, sessionId, renderFactorySlot, openWorkspace, settings, t, stage }) {
       const session = useSession((value) => value)
-      const { expanded, width, height } = useSyncExternalStore(settings.subscribe, settings.getSnapshot, settings.getSnapshot).chat
+      const { state, width, height } = useSyncExternalStore(settings.subscribe, settings.getSnapshot, settings.getSnapshot).chat
+      const opened = state !== 'button'
+      const expanded = state === 'expanded'
       const bodyRef = useRef(null)
       const bodyId = useId()
       const [unread, setUnread] = useState(false)
       const running = session.running === true
       const wasRunning = useRef(running)
+      const setChat = (change) => { settings.update((current) => ({ ...current, chat: { ...current.chat, ...change } })) }
 
       // The card mounts a second Conversation occurrence over the same Lexical editor.
       // Capture that editor, and give it back to the main composer once no card shows.
       useLayoutEffect(() => {
+        if (!opened) return
         chatCards += 1
         const editor = bodyRef.current?.querySelector('[data-composer-input]')?.__lexicalEditor
         return () => {
           chatCards -= 1
           queueMicrotask(() => { if (chatCards === 0) restoreMainComposer(sessionId, editor) })
         }
-      }, [sessionId])
+      }, [sessionId, opened])
 
-      // A turn that starts while the card is folded is one just sent from here: unfold so the
-      // reply shows. A turn that ends while it is folded leaves a mark until the transcript is read.
+      // A turn that starts while only the input shows is one just sent from there: expand so the reply
+      // shows. From the launcher nothing was sent, so it only wears a badge. A turn that ends before
+      // the transcript was read leaves a mark until it is.
       useEffect(() => {
         if (running === wasRunning.current) return
         wasRunning.current = running
         if (expanded) return
-        if (running) settings.update((current) => ({ ...current, chat: { ...current.chat, expanded: true } }))
+        if (running) { if (state === 'compact') setChat({ state: 'expanded' }) }
         else setUnread(true)
-      }, [running, expanded, settings])
+      }, [running, state, settings])
       useEffect(() => { if (expanded) setUnread(false) }, [expanded])
 
-      const setChat = (change) => { settings.update((current) => ({ ...current, chat: { ...current.chat, ...change } })) }
       /** The room the page area leaves the card on one axis, within the card's own range. */
       const limitsOf = (axis) => {
         const area = stage.current
@@ -2816,9 +2847,20 @@ window.__ModuleLoader__.load({
         })
       }
 
+      // The launcher: the session's state rides on it as a badge and in its name.
+      const badge = running ? 'running' : unread ? 'unread' : null
+      const openLabel = [t('chat.open'), ...(running ? [t('chat.running')] : []), ...(unread && !running ? [t('chat.unread')] : [])].join(' · ')
+      if (!opened) {
+        return h('button', {
+          type: 'button', className: 'sb-chat-fab', 'data-side-browser-chat-button': '', 'aria-label': openLabel, title: openLabel,
+          onClick: () => { setChat({ state: 'expanded' }) },
+        }, Icon(PATHS.chat, 20), badge === null ? null : h('span', { key: 'badge', className: 'sb-chat-fab-badge', 'data-badge': badge, 'aria-hidden': 'true' },
+          badge === 'running' ? h('span', { className: 'sb-spinner' }) : null))
+      }
+
       const expandLabel = unread && !expanded ? `${t('chat.expand')} · ${t('chat.unread')}` : expanded ? t('chat.collapse') : t('chat.expand')
       return h('section', {
-        className: expanded ? 'sb-chat sb-chat-expanded' : 'sb-chat', 'data-side-browser-chat': expanded ? 'expanded' : 'collapsed',
+        className: expanded ? 'sb-chat sb-chat-expanded' : 'sb-chat', 'data-side-browser-chat': state,
         'aria-label': t('chat.title'), style: { width: `${width}px`, '--sb-chat-height': `${height}px` },
       },
         h('div', { className: 'sb-chat-head' },
@@ -2826,10 +2868,10 @@ window.__ModuleLoader__.load({
           h(ChatStatus, { session, t }),
           h(ToolButton, {
             label: expandLabel, tip: 'end', expanded, controls: bodyId,
-            onClick: () => { setChat({ expanded: !expanded }) },
+            onClick: () => { setChat({ state: expanded ? 'compact' : 'expanded' }) },
           }, Icon(expanded ? PATHS.chevronDown : PATHS.chevronUp),
             unread && !expanded ? h('span', { key: 'unread', className: 'sb-chat-unread', 'aria-hidden': 'true' }) : null),
-          h(ToolButton, { label: t('chat.hide'), tip: 'end', onClick: () => { setChat({ enabled: false }) } }, Icon(PATHS.close)),
+          h(ToolButton, { label: t('chat.fold'), tip: 'end', onClick: () => { setChat({ state: 'button' }) } }, Icon(PATHS.close)),
         ),
         h('div', { className: 'sb-chat-body', id: bodyId, ref: bodyRef },
           h(ChatConversation, { useSession, useConversation, useSessions, sessionId, renderFactorySlot, openWorkspace, collapsed: !expanded })),
@@ -3005,7 +3047,7 @@ window.__ModuleLoader__.load({
                 : t('size.badge', { w: metrics.innerWidth, h: metrics.innerHeight, scale: Math.round(state.scale * 100) })) : null,
           ),
           // The session kit arrives as cached selector hooks, so the card can call them in its own component.
-          chatOn ? h(ChatCard, { useSession, useConversation, useSessions, sessionId, renderFactorySlot, openWorkspace, settings, t, stage: stageRef }) : null,
+          chatOn ? h(ChatFloat, { useSession, useConversation, useSessions, sessionId, renderFactorySlot, openWorkspace, settings, t, stage: stageRef }) : null,
         ),
         unknown ? h('p', { className: 'sb-limit' }, t('address.unknown')) : null,
       )

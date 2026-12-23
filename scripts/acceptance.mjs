@@ -538,14 +538,15 @@ try {
   })
 
   // ── the floating chat card over the fullscreen page ──
-  await step('fullscreen shows the chat card folded to the composer, over the page', async () => {
+  await step('fullscreen shows the chat card compact to the input, over the page', async () => {
     needsScreen()
     uiChanged = true
-    const value = await send(session, { type: 'ui', fullscreen: true, chat: { enabled: true, expanded: false } })
+    const value = await send(session, { type: 'ui', fullscreen: true, chat: { enabled: true, state: 'compact' } })
     expect(value.fullscreen === true, JSON.stringify(value))
     const dom = (await send(session, { type: 'diag' })).dom ?? {}
     expect(dom.mounted === true, 'the tab body is not mounted')
-    expect(dom.chat?.state === 'collapsed' && dom.chat.rect.width > 0 && dom.chat.rect.height > 0, `chat card ${JSON.stringify(dom.chat)}`)
+    expect(dom.chat?.state === 'compact' && dom.chat.rect.width > 0 && dom.chat.rect.height > 0, `chat card ${JSON.stringify(dom.chat)}`)
+    expect(dom.chatButton === null, `the launcher shows beside the open card: ${JSON.stringify(dom.chatButton)}`)
     // The card floats: the page keeps the body's whole width, and the card sits inside the page area's bottom-right corner.
     expect(dom.stage?.width === dom.root?.width, `the page area is ${dom.stage?.width} px wide inside a ${dom.root?.width} px body`)
     const inside = dom.chat.rect.x >= dom.stage.x && dom.chat.rect.x + dom.chat.rect.width <= dom.stage.x + dom.stage.width
@@ -555,37 +556,53 @@ try {
     expect(corner, `card ${JSON.stringify(dom.chat.rect)} is not at the bottom-right corner of ${JSON.stringify(dom.stage)}`)
     expect(dom.composerSeat?.width > 0 && dom.composerSeat.height > 0, `composer seat ${JSON.stringify(dom.composerSeat)}`)
     expect(typeof dom.editor === 'object' && dom.editor.height > 0, `composer input ${JSON.stringify(dom.editor)}`)
-    expect(dom.transcript?.view === null, `the transcript shows while folded: ${JSON.stringify(dom.transcript)}`)
+    expect(dom.transcript?.view === null, `the transcript shows while compact: ${JSON.stringify(dom.transcript)}`)
     expect(dom.broken.length === 0, `broken placeholders: ${JSON.stringify(dom.broken)}`)
     return `card ${dom.chat.rect.width}x${dom.chat.rect.height} at ${dom.chat.rect.x},${dom.chat.rect.y}, page area ${dom.stage?.width}x${dom.stage?.height}, status ${JSON.stringify(dom.chat.status)}`
   })
 
-  await step('the chat card unfolds the conversation and folds back to the composer', async () => {
+  await step('the chat card unfolds the conversation and folds back to the input', async () => {
     needsScreen()
     const folded = (await send(session, { type: 'diag' })).dom
-    const expanded = await send(session, { type: 'ui', chat: { expanded: true } })
+    const expanded = await send(session, { type: 'ui', chat: { state: 'expanded' } })
     const unfolded = (await send(session, { type: 'diag' })).dom
-    expect(expanded.chat.expanded === true && unfolded.chat?.state === 'expanded', JSON.stringify(unfolded.chat))
+    expect(expanded.chat.state === 'expanded' && unfolded.chat?.state === 'expanded', JSON.stringify(unfolded.chat))
     expect(unfolded.chat.rect.height > folded.chat.rect.height && unfolded.chat.rect.width === folded.chat.rect.width, `unfolded card ${JSON.stringify(unfolded.chat.rect)} vs folded ${JSON.stringify(folded.chat.rect)}`)
     expect(unfolded.chat.resizers?.some((item) => item.axis === 'y'), `no height resizer once unfolded: ${JSON.stringify(unfolded.chat.resizers)}`)
     expect(unfolded.transcript?.view?.height > 0, `transcript hidden once unfolded: ${JSON.stringify(unfolded.transcript)}`)
     const editor = unfolded.editor
     expect(editor.height > 0 && editor.y >= unfolded.chat.rect.y && editor.y + editor.height <= unfolded.chat.rect.y + unfolded.chat.rect.height, `the composer is not inside the unfolded card: ${JSON.stringify(editor)} in ${JSON.stringify(unfolded.chat.rect)}`)
-    const collapsed = await send(session, { type: 'ui', chat: { expanded: false } })
+    const collapsed = await send(session, { type: 'ui', chat: { state: 'compact' } })
     const after = (await send(session, { type: 'diag' })).dom
-    expect(collapsed.chat.expanded === false && after.chat?.state === 'collapsed', JSON.stringify(after.chat))
+    expect(collapsed.chat.state === 'compact' && after.chat?.state === 'compact', JSON.stringify(after.chat))
     expect(after.transcript?.view === null, `transcript still shown: ${JSON.stringify(after.transcript)}`)
     expect(after.chat.rect.height < unfolded.chat.rect.height, `folding did not shrink the card: ${after.chat.rect.height} vs ${unfolded.chat.rect.height}`)
     expect(after.chat.rect.height === folded.chat.rect.height, `the folded card is ${after.chat.rect.height} px high after folding, was ${folded.chat.rect.height}`)
-    return `card ${unfolded.chat.rect.width}x${unfolded.chat.rect.height} unfolded with a ${unfolded.transcript?.view?.height} px transcript, folded into ${after.chat.rect.height} px`
+    return `card ${unfolded.chat.rect.width}x${unfolded.chat.rect.height} unfolded with a ${unfolded.transcript?.view?.height} px transcript, compact again at ${after.chat.rect.height} px`
   })
 
-  await step('the chat card can be hidden', async () => {
+  await step('the card folds to a launcher button, which opens it again', async () => {
+    needsScreen()
+    const folded = await send(session, { type: 'ui', chat: { state: 'button' } })
+    const dom = (await send(session, { type: 'diag' })).dom
+    expect(folded.chat.state === 'button' && dom.chat === null, `the card still shows behind its launcher: ${JSON.stringify(dom.chat?.rect)}`)
+    expect(dom.composerSeat === null && typeof dom.editor !== 'object', `a composer stays mounted behind the launcher: ${JSON.stringify(dom.editor)}`)
+    const button = dom.chatButton
+    expect(button !== null && button.rect.width >= 32 && button.rect.width <= 48 && button.rect.height === button.rect.width, `launcher ${JSON.stringify(button)}`)
+    const corner = dom.stage.x + dom.stage.width - (button.rect.x + button.rect.width) <= 16 && dom.stage.y + dom.stage.height - (button.rect.y + button.rect.height) <= 16
+    expect(corner, `launcher ${JSON.stringify(button.rect)} is not at the bottom-right corner of ${JSON.stringify(dom.stage)}`)
+    const reopened = await send(session, { type: 'ui', chat: { state: 'expanded' } })
+    const after = (await send(session, { type: 'diag' })).dom
+    expect(reopened.chat.state === 'expanded' && after.chat?.state === 'expanded' && after.chatButton === null, JSON.stringify(after.chat))
+    return `launcher ${button.rect.width} px at ${button.rect.x},${button.rect.y} over a ${dom.stage?.width}x${dom.stage?.height} page area; reopened ${after.chat.rect.width}x${after.chat.rect.height}`
+  })
+
+  await step('the toolbar toggle hides the chat entirely', async () => {
     needsScreen()
     await send(session, { type: 'ui', chat: { enabled: false } })
     const dom = (await send(session, { type: 'diag' })).dom
-    expect(dom.chat === null, `chat card still mounted: ${JSON.stringify(dom.chat?.rect)}`)
-    return `page area ${dom.stage?.width}x${dom.stage?.height} without the card`
+    expect(dom.chat === null && dom.chatButton === null, `the chat still shows: ${JSON.stringify(dom.chat?.rect ?? dom.chatButton?.rect)}`)
+    return `page area ${dom.stage?.width}x${dom.stage?.height} with nothing over it`
   })
 
   await step('leaving fullscreen', async () => {
