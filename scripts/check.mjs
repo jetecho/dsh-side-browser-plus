@@ -42,7 +42,8 @@ try { manifest = JSON.parse(read('package.json')) } catch (error) { console.log(
 if (manifest !== undefined) {
   const name = manifest.name
   check(typeof name === 'string' && name.startsWith('@'), 'package.json names the bundle', name)
-  check(manifest.private === true && manifest.type === 'module', 'the bundle is private and an ES module')
+  check(manifest.private !== true && manifest.type === 'module' && manifest.publishConfig?.access === 'public',
+    'the bundle is a publishable ES module (no private flag, public npm access)')
   check(manifest.dsh?.bundle?.patch === './cordis.patch.yml' && exists('cordis.patch.yml'), 'the bundle declares its Loader patch')
   check(read('cordis.patch.yml').includes(String(name)), 'the Loader patch inserts a row named after the package')
   check(Array.isArray(manifest.dsh?.client?.inject) && manifest.dsh.client.inject.every((entry) => typeof entry === 'string'), 'the Client half declares the packages it activates after')
