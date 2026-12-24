@@ -22,6 +22,7 @@
 | `cordis.patch.yml` | Loader 行（`id: side-browser`，配置项见 `index.js` 的 `Config`） |
 | `locale/zh.json`、`locale/en.json`、`icon.svg` | 插件页的名称、简介、图标 |
 | `docs/click.svg` | 「选择网页元素加入聊天」按钮的图标源文件；路径数据内联在 `client.js` 的 `PICK_ICON_PATH`，改图标时两处同步 |
+| `docs/banner.svg` | README 顶部的功能横幅（1200×420，自带深色底板，浅色 / 深色主题下一致）；文字用系统字体，改功能清单时同步改它 |
 | `scripts/` | 开发用：离线检查、mock 回归、在运行中的 DSH 里验收（见第 8 节） |
 
 ## 2. 动手前必须知道：这个目录是「活」的

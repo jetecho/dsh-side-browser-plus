@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="title desc">
+  <title id="title">侧边浏览器增强（Side Browser Plus）</title>
+  <desc id="desc">替换 DSH 右侧栏的内置浏览器：自由尺寸视口、聊天控制、选择网页元素加入聊天、全屏聊天浮窗。</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="420" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0E1729" />
+      <stop offset="1" stop-color="#14213D" />
+    </linearGradient>
+    <linearGradient id="ink" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#67C7FE" />
+      <stop offset="1" stop-color="#4A65E8" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="420" rx="28" fill="url(#bg)" />
+  <circle cx="1168" cy="34" r="190" fill="none" stroke="#4A65E8" stroke-opacity="0.22" />
+  <circle cx="1192" cy="96" r="118" fill="none" stroke="#67C7FE" stroke-opacity="0.16" />
+  <rect x="56" y="196" width="1088" height="1" fill="#27395F" />
+
+  <g font-family="'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif">
+    <!-- 插件图标（与 icon.svg 同形） -->
+    <g transform="translate(56 46) scale(2.3)" fill="none">
+      <rect x="8" y="8.5" width="20" height="19" rx="4" stroke="url(#ink)" stroke-width="2.3" />
+      <path d="M8 13.5h20" stroke="url(#ink)" stroke-width="2.1" />
+      <circle cx="12" cy="11" r="1" fill="url(#ink)" />
+      <circle cx="15.2" cy="11" r="1" fill="url(#ink)" />
+      <path d="M18.4 23.2l5.2-5.2M18.4 20.2v3h3M23.6 20.9v-2.9h-2.9" stroke="url(#ink)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+    <text x="160" y="94" font-size="44" font-weight="700" fill="#FFFFFF">侧边浏览器增强</text>
+    <text x="160" y="126" font-size="17" fill="#8CA2C6">Side Browser Plus · @jetecho/dsh-side-browser</text>
+    <text x="56" y="174" font-size="17" fill="#B9C9E4">DSH 右侧栏的浏览器：自由尺寸视口 · 聊天控制 · 选择网页元素加入聊天 · 全屏聊天浮窗</text>
+
+    <!-- 四项功能 -->
+    <g fill="#182642" stroke="#27395F">
+      <rect x="56" y="216" width="257" height="150" rx="14" />
+      <rect x="333" y="216" width="257" height="150" rx="14" />
+      <rect x="610" y="216" width="257" height="150" rx="14" />
+      <rect x="887" y="216" width="257" height="150" rx="14" />
+    </g>
+    <g fill="none" stroke="#7FB0FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <!-- 自由尺寸视口：面板里按尺寸排布的页面 -->
+      <g transform="translate(78 240)">
+        <rect x="3" y="5" width="22" height="18" rx="2" stroke-dasharray="3 2.4" />
+        <rect x="7" y="8.5" width="14" height="11" rx="1" />
+      </g>
+      <!-- 聊天控制：对话气泡 + 指令 -->
+      <g transform="translate(355 240)">
+        <path d="M4 5.5h20v13.5H12l-5.5 4.5v-4.5H4z" />
+        <path d="M11.5 9.5l5.5 2.75-5.5 2.75z" />
+      </g>
+      <!-- 全屏聊天浮窗：整页上的悬浮卡片 -->
+      <g transform="translate(909 240)">
+        <rect x="3" y="4" width="22" height="20" rx="2" />
+        <rect x="13" y="12.5" width="9" height="8.5" rx="1.5" fill="#182642" />
+        <path d="M15 15.5h5M15 18h3" />
+      </g>
+    </g>
+    <!-- 选择网页元素加入聊天：插件按钮用的点击图标（docs/click.svg） -->
+    <g transform="translate(632 240) scale(0.0283)">
+      <path d="M290.133333 358.4c0-10.24-6.826667-17.066667-17.066666-17.066667H102.4c-10.24 0-17.066667 6.826667-17.066667 17.066667s6.826667 17.066667 17.066667 17.066667h170.666667c10.24 0 17.066667-6.826667 17.066666-17.066667zM597.333333 358.4c0 10.24 6.826667 17.066667 17.066667 17.066667h170.666667c10.24 0 17.066667-6.826667 17.066666-17.066667s-6.826667-17.066667-17.066666-17.066667h-170.666667c-10.24 0-17.066667 6.826667-17.066667 17.066667zM443.733333 204.8c10.24 0 17.066667-6.826667 17.066667-17.066667v-170.666666c0-10.24-6.826667-17.066667-17.066667-17.066667s-17.066667 6.826667-17.066666 17.066667v170.666666c0 10.24 6.826667 17.066667 17.066666 17.066667zM215.04 105.813333c-6.826667-6.826667-17.066667-6.826667-23.893333 0s-6.826667 17.066667 0 23.893334l119.466666 119.466666c3.413333 3.413333 6.826667 3.413333 13.653334 3.413334s10.24 0 13.653333-3.413334c6.826667-6.826667 6.826667-17.066667 0-23.893333L215.04 105.813333zM310.613333 467.626667l-119.466666 119.466666c-6.826667 6.826667-6.826667 17.066667 0 23.893334 3.413333 3.413333 6.826667 3.413333 13.653333 3.413333s10.24 0 13.653333-3.413333l119.466667-119.466667c6.826667-6.826667 6.826667-17.066667 0-23.893333s-20.48-6.826667-27.306667 0zM563.2 256c3.413333 0 10.24 0 13.653333-3.413333l119.466667-119.466667c6.826667-6.826667 6.826667-17.066667 0-23.893333s-17.066667-6.826667-23.893333 0l-119.466667 119.466666c-6.826667 6.826667-6.826667 17.066667 0 23.893334 3.413333 0 6.826667 3.413333 10.24 3.413333zM931.84 720.213333l-477.866667-375.466666c-3.413333-3.413333-10.24-3.413333-17.066666 0s-10.24 10.24-10.24 13.653333v648.533333c0 6.826667 3.413333 13.653333 13.653333 17.066667h3.413333c6.826667 0 10.24-3.413333 13.653334-6.826667l167.253333-266.24H921.6c6.826667 0 13.653333-3.413333 17.066667-10.24 0-6.826667 0-17.066667-6.826667-20.48z" fill="#7FB0FF" />
+    </g>
+
+    <g font-size="19" font-weight="600" fill="#F3F6FC">
+      <text x="78" y="304">自由尺寸视口</text>
+      <text x="355" y="304">聊天控制</text>
+      <text x="632" y="304">选择网页元素加入聊天</text>
+      <text x="909" y="304">全屏聊天浮窗</text>
+    </g>
+    <g font-size="16" fill="#B4C3DE">
+      <text x="78" y="334">给页面设定分辨率，</text>
+      <text x="78" y="356">按尺寸布局再缩放显示</text>
+      <text x="355" y="334">会话里的助手用 11 个</text>
+      <text x="355" y="356">browser_* 工具驱动页面</text>
+      <text x="632" y="334">点一下页面里的元素，</text>
+      <text x="632" y="356">作为引用加入会话</text>
+      <text x="909" y="334">全屏时当前会话悬浮在</text>
+      <text x="909" y="356">页面右下角，可收成圆钮</text>
+    </g>
+  </g>
+</svg>

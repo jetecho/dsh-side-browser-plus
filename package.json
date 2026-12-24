@@ -24,7 +24,7 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
-    "docs/click.svg",
+    "docs",
     "README.md"
   ],
   "engines": {

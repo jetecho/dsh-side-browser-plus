@@ -1,9 +1,12 @@
-# @jetecho/dsh-side-browser
+<img src="docs/banner.svg" alt="侧边浏览器增强（Side Browser Plus）：替换 DSH 右侧栏的内置浏览器，提供自由尺寸视口、聊天控制、选择网页元素加入聊天和全屏聊天浮窗" width="100%">
 
-侧边浏览器增强：替换 DSH 右侧栏的内置浏览器，提供自由尺寸视口、聊天控制，以及全屏时悬浮的当前会话聊天卡片。
+# 侧边浏览器增强（Side Browser Plus）
+
+`@jetecho/dsh-side-browser` — 替换 DSH 右侧栏的内置浏览器，提供自由尺寸视口、聊天控制、选择网页元素加入聊天，以及全屏时悬浮的当前会话聊天卡片。
 
 - **自由尺寸模式**：给页面设定分辨率（视口宽 × 高），页面按这个尺寸布局，再缩放显示在面板里。
 - **聊天控制**：会话里的助手可以用 `browser_*` 工具操作这个浏览器（导航、读页面、点击、输入、截图、执行脚本）。
+- **选择网页元素加入聊天**：点一下工具栏按钮，在页面里选中一个元素，它就作为一条引用加入当前会话的输入框——页面地址、元素角色、选择器、文字和 HTML 一起交给助手。
 - **全屏聊天浮窗**：浏览器全屏时，页面右下角悬浮着当前会话的聊天情况和输入框，点一下展开会话内容。
 
 插件运行期间，`browser` 这种标签页由本插件的实现接管；停用或卸载后，内置浏览器自动恢复，已打开的标签页交还给它。
@@ -181,6 +184,7 @@ client.js          Client 半：标签页接管、<webview> 载体、自由尺�
 cordis.patch.yml   Loader 行
 locale/zh.json     locale/en.json   插件页展示的名称与简介
 icon.svg
+docs/banner.svg    README 顶部的功能横幅（SVG，内嵌 docs/click.svg 的点击图标）
 docs/click.svg     工具栏「选择网页元素加入聊天」按钮的图标源文件（路径数据内联在 client.js）
 scripts/           check.mjs、harness.mjs、acceptance.mjs、host.mjs、lib/inspector.mjs、publish.ps1（在 DSH 沙箱里推送 GitHub 用）
 ```
