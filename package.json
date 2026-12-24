@@ -1,6 +1,6 @@
 {
   "name": "@jetecho/dsh-side-browser",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "Replaces the Sidebar Browser: free-size viewport mode, chat-driven browser tools, a page element picker that quotes into the chat, and a floating chat card over the fullscreen page",
