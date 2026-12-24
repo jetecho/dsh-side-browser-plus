@@ -103,7 +103,7 @@ git clone https://github.com/jetecho/dsh-side-browser.git
 - **卸载**：插件页里移除，或 `ctx.pluginManager.removeBundle('@local/dsh-side-browser')`。卸载后内置浏览器立刻恢复。
 - **更新**：在仓库目录里 `git pull`；`client.js` 的变化由 DSH 的 HMR 自动生效，`index.js` 有变化时在插件页停用再启用一次。
 
-需要 DSH 桌面应用 0.3.0-rc.4 或更新（`engines.dsh: ^0.3.0-rc.4`），普通网页里打开 DSH 时只有浏览功能，不能被工具控制。
+需要 DSH 桌面应用 0.4.0-alpha.1 或更新（`engines.dsh: ^0.4.0-alpha.1`），普通网页里打开 DSH 时只有浏览功能，不能被工具控制。
 
 ## 工作原理
 
@@ -143,7 +143,7 @@ node scripts/host.mjs "<脚本>"       在 DSH 的 Host 里跑一段 async (ctx)
   - `callTimeoutMs`：Host 派发命令的默认时限，默认 60000，范围 1000–300000。
   - Client 的轮询重试间隔、看门狗、截图和输入超时是渲染端的安全边界，仍为固定常量；它们不随 Host 行配置下发，避免窗口端用错单位或误改后失去超时保护。
 - `client.js` 保持单文件，用 `// ───────── 名称 ─────────` 分段和 JSDoc 类型维护：实测手写工厂 `require('./模块.js')` 会被 `client-modules` 以 `invalid relative chunk request` 拒绝，自有子模块不会自动进入浏览器模块表；拆成多模块需要完整 Client 构建链。
-- 升级核对：本插件声明 `engines.dsh: ^0.3.0-rc.4`。安装版 `docs/upgrade-guide/README.md` 只编到 v0.3.0-rc.2；其中 rc.1 / rc.2 的条目只涉及 Computer Use 与聊天预设，没有触及本插件使用的 Connection RPC、tools、slots 或 sidebarRight 接口。安装包未提供 rc.3 / rc.4 的升级条目，下一次 DSH 升级仍应重新对照。
+- 升级核对：本插件声明 `engines.dsh: ^0.4.0-alpha.1`。安装版 `docs/upgrade-guide/README.md` 编到 v0.4.0-alpha.1。2026-12-24 从 0.3.0-rc.4 升到 0.4.0-alpha.1 时对照了 `v0.3.0-rc.4` 与 `v0.4.0-alpha.1` 两节共 24 条：没有触及本插件使用的 Connection RPC、tools、slots 或 sidebarRight 接口；涉及 Workspace 的两条已在目标源码里核实，`openWorkspace(workspaceId, beforeOpen?, options?)`、`WorkspaceView.path`（改为主目录）与 `sessionIds` 均保留。下一次 DSH 升级仍应重新对照。
 
 诊断（仅开发用，没有对应的工具，只能在 Host 侧调用；`development: false` 时不提供 `sideBrowser` 句柄）：
 
