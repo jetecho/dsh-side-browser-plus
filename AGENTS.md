@@ -193,6 +193,7 @@ DSH 插件规范以 `dsh-doc` 技能为权威，装好的 DSH 才是最终权威
 **环境**（Windows）：
 
 - shell 是 PowerShell；`node`（22 以上）和 `git` 在 PATH 里，git 命令在 PowerShell 里跑。
+- 本地测试页、预览服务器可以用任意端口（2026-12-24 起用户不再限定 5173）；DSH 自己的端口仍被 guest 拦截（见第 5 节）。
 - 推送 GitHub 用 `pwsh scripts/publish.ps1`（默认把当前分支推成 `origin/main`，`-DryRun` 只试推）。这个沙箱里 `git push` 拿不到凭据：git 启动每个 credential helper 都要经过 `sh.exe`，沙箱禁止它，`gh auth setup-git` 配的也是这种 helper，同样无效；也不要把令牌写进 `.git/config`。脚本从 `gh` 的登录临时组一个 Authorization 头给这一次调用，不落盘、不进输出。
 - 工具结果太长会被裁剪：`client.js`、`index.js` 和脚本按范围分段读，不要一次读整个文件；自己打印的内容也要短。
 - 本文件由 `dsh-agent-instructions` 加载，上限 64 KiB，改写时不要越写越长。
