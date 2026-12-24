@@ -2,9 +2,9 @@
 
 # 侧边浏览器增强（Side Browser Plus）
 
-`@jetecho/dsh-side-browser` — 替换 DSH 右侧栏的内置浏览器，提供自由尺寸视口、聊天控制、选择网页元素加入聊天，以及全屏时悬浮的当前会话聊天卡片。
+`@jetecho/dsh-side-browser-plus` — 替换 DSH 右侧栏的内置浏览器，提供自由尺寸视口、聊天控制、选择网页元素加入聊天，以及全屏时悬浮的当前会话聊天卡片。
 
-[![npm](https://img.shields.io/npm/v/@jetecho/dsh-side-browser)](https://www.npmjs.com/package/@jetecho/dsh-side-browser) [![DSH](https://img.shields.io/badge/DSH-0.4.0--alpha.1%2B-4A65E8)](https://github.com/deepseek-ai/deepseek-harness/releases) [![GitHub](https://img.shields.io/badge/repo-jetecho%2Fdsh--side--browser--plus-24292f?logo=github)](https://github.com/jetecho/dsh-side-browser-plus)
+[![npm](https://img.shields.io/npm/v/@jetecho/dsh-side-browser-plus)](https://www.npmjs.com/package/@jetecho/dsh-side-browser-plus) [![DSH](https://img.shields.io/badge/DSH-0.4.0--alpha.1%2B-4A65E8)](https://github.com/deepseek-ai/deepseek-harness/releases) [![GitHub](https://img.shields.io/badge/repo-jetecho%2Fdsh--side--browser--plus-24292f?logo=github)](https://github.com/jetecho/dsh-side-browser-plus)
 
 - **自由尺寸模式**：给页面设定分辨率（视口宽 × 高），页面按这个尺寸布局，再缩放显示在面板里。
 - **聊天控制**：会话里的助手可以用 `browser_*` 工具操作这个浏览器（导航、读页面、点击、输入、截图、执行脚本）。
@@ -108,16 +108,16 @@
 
 ### 从 npm 安装（推荐）
 
-插件已发布到 npm（[`@jetecho/dsh-side-browser`](https://www.npmjs.com/package/@jetecho/dsh-side-browser)），用 DSH 自带的 `dsh` 命令装进桌面应用用的 `desktop` profile：
+插件已发布到 npm（[`@jetecho/dsh-side-browser-plus`](https://www.npmjs.com/package/@jetecho/dsh-side-browser-plus)），用 DSH 自带的 `dsh` 命令装进桌面应用用的 `desktop` profile：
 
 ```sh
-dsh plugin --profile desktop add @jetecho/dsh-side-browser
+dsh plugin --profile desktop add @jetecho/dsh-side-browser-plus
 ```
 
 装的是预构建好的文件，没有构建步骤，不需要任何授权。装完重启 DSH 桌面应用，右侧栏的浏览器就换成了本插件；之后在「插件」页里启用 / 停用。
 
-- **更新**：重新执行一次 `add`（可带版本，如 `@jetecho/dsh-side-browser@0.1.1`），再重启 DSH。
-- **卸载**：`dsh plugin --profile desktop remove @jetecho/dsh-side-browser`，或 `ctx.pluginManager.removeBundle('@jetecho/dsh-side-browser')`。卸载后内置浏览器立刻恢复。
+- **更新**：重新执行一次 `add`（可带版本，如 `@jetecho/dsh-side-browser-plus@0.1.1`），再重启 DSH。
+- **卸载**：`dsh plugin --profile desktop remove @jetecho/dsh-side-browser-plus`，或 `ctx.pluginManager.removeBundle('@jetecho/dsh-side-browser-plus')`。卸载后内置浏览器立刻恢复。
 
 ### 其它方式
 

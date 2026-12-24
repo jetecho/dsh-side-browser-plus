@@ -27,7 +27,7 @@
       <path d="M18.4 23.2l5.2-5.2M18.4 20.2v3h3M23.6 20.9v-2.9h-2.9" stroke="url(#ink)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
     </g>
     <text x="160" y="94" font-size="44" font-weight="700" fill="#FFFFFF">侧边浏览器增强</text>
-    <text x="160" y="126" font-size="17" fill="#8CA2C6">Side Browser Plus · @jetecho/dsh-side-browser</text>
+    <text x="160" y="126" font-size="17" fill="#8CA2C6">Side Browser Plus · @jetecho/dsh-side-browser-plus</text>
     <text x="56" y="174" font-size="17" fill="#B9C9E4">DSH 右侧栏的浏览器：自由尺寸视口 · 聊天控制 · 选择网页元素加入聊天 · 全屏聊天浮窗</text>
 
     <!-- 四项功能 -->

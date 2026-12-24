@@ -1,4 +1,4 @@
-# AGENTS.md — `@jetecho/dsh-side-browser`
+# AGENTS.md — `@jetecho/dsh-side-browser-plus`
 
 > 给在 DSH 里维护这个插件的智能体。**先读完本文件再改任何文件。**
 >
@@ -195,7 +195,8 @@ DSH 插件规范以 `dsh-doc` 技能为权威，装好的 DSH 才是最终权威
 - shell 是 PowerShell；`node`（22 以上）和 `git` 在 PATH 里，git 命令在 PowerShell 里跑。
 - 本地测试页、预览服务器可以用任意端口（2026-12-24 起用户不再限定 5173）；DSH 自己的端口仍被 guest 拦截（见第 5 节）。
 - 推送 GitHub 用 `pwsh scripts/publish.ps1`（默认把当前分支推成 `origin/main`，`-DryRun` 只试推）。这个沙箱里 `git push` 拿不到凭据：git 启动每个 credential helper 都要经过 `sh.exe`，沙箱禁止它，`gh auth setup-git` 配的也是这种 helper，同样无效；也不要把令牌写进 `.git/config`。脚本从 `gh` 的登录临时组一个 Authorization 头给这一次调用，不落盘、不进输出。
-- 发布 npm（2026-12-24 起，包名 `@jetecho/dsh-side-browser`）：`package.json` 不能有 `private`，`publishConfig.access` 为 `public`，`files` 白名单决定包内容（先 `npm pack --dry-run` 看）。`npm publish` 需要本机 `npm login`，登录、令牌和 OTP 由用户在终端里输入，不要替他输，也不要把令牌写进任何文件。发布后用一个临时 profile 验证能装：`dsh plugin --profile <临时名> add @jetecho/dsh-side-browser`（桌面应用自带 `dsh` 命令，在 PATH 里），验证完删掉 `~/.dsh/profiles/<临时名>`。
+- 发布 npm（2026-12-24 起，包名 `@jetecho/dsh-side-browser-plus`）：`package.json` 不能有 `private`，`publishConfig.access` 为 `public`，`files` 白名单决定包内容（先 `npm pack --dry-run` 看）。`npm publish` 需要本机 `npm login`，登录、令牌和 OTP 由用户在终端里输入，不要替他输，也不要把令牌写进任何文件。发布后用一个临时 profile 验证能装：`dsh plugin --profile <临时名> add @jetecho/dsh-side-browser-plus`（桌面应用自带 `dsh` 命令，在 PATH 里），验证完删掉 `~/.dsh/profiles/<临时名>`。
+- 包名就是 DSH 里的插件名，三处必须一致：`package.json` 的 `name`、`cordis.patch.yml` 的 Loader 行 `name`、`client.js` 的 `id` / `ID`（客户端半只挂在说明符恰为裸包名的那一行上）。2026-12-24 由 `@jetecho/dsh-side-browser` 改为 `@jetecho/dsh-side-browser-plus`（与仓库同名）。profile 里以旧名 `link:` 的条目不会自动跟上：要用 `plugin_manager` 先 `remove_bundle` 旧名、再 `install_bundle` `link:<目录>`（`enabled: true`），否则热更新后两边都对不上。
 - 工具结果太长会被裁剪：`client.js`、`index.js` 和脚本按范围分段读，不要一次读整个文件；自己打印的内容也要短。
 - 本文件由 `dsh-agent-instructions` 加载，上限 64 KiB，改写时不要越写越长。
 - `plugin_manager`、`subagent` 可用；安装、启停只用 `plugin_manager`。
@@ -222,7 +223,7 @@ DSH 插件规范以 `dsh-doc` 技能为权威，装好的 DSH 才是最终权威
 
 ## 10. 基线与回退
 
-- 本仓库以 MIT 协议公开在 GitHub（`jetecho/dsh-side-browser-plus`；2026-12-24 由 `dsh-side-browser` 改名，旧地址由 GitHub 301 转到新名），并以 `@jetecho/dsh-side-browser` 发布到 npm：远端 `main` 是默认分支，推送时由当前工作分支推成（见第 8 节 `publish.ps1`）；`master` 原样推成 `master`。下面两个 zip 是作者本机的文件，不在仓库里；克隆下来的人用 Git 历史回退即可。
+- 本仓库以 MIT 协议公开在 GitHub（`jetecho/dsh-side-browser-plus`；2026-12-24 由 `dsh-side-browser` 改名，旧地址由 GitHub 301 转到新名），并以 `@jetecho/dsh-side-browser-plus` 发布到 npm：远端 `main` 是默认分支，推送时由当前工作分支推成（见第 8 节 `publish.ps1`）；`master` 原样推成 `master`。下面两个 zip 是作者本机的文件，不在仓库里；克隆下来的人用 Git 历史回退即可。
 - **Git**：`master` 上的第一个提交是基线。回到它用 `git switch master`；工作分支上新增的文件不会因此消失，先 `git clean -nd` 看会删掉什么，再决定是否 `git clean -fd`。回退后 Client 半自动热更新，`index.js` 有变化时再让 profile 重算一次。
 - `D:\dsh_ext\baseline\dsh-side-browser-like-zcode-20261223-user-tested.zip`：用户实测过的版本（Client `2026-12-23.17`）。
 - `D:\dsh_ext\baseline\dsh-side-browser-like-zcode-20261223-handoff.zip`：基线提交的内容（`git archive HEAD` 的输出，Client `2026-12-23.19`），没有 Git 时用。

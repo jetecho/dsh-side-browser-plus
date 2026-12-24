@@ -24,7 +24,7 @@
  * browser. A plain web page falls back to a sandboxed iframe without automation.
  */
 window.__ModuleLoader__.load({
-  id: '@jetecho/dsh-side-browser',
+  id: '@jetecho/dsh-side-browser-plus',
   factory(require) {
     'use strict'
 
@@ -35,7 +35,7 @@ window.__ModuleLoader__.load({
     // ───────── constants ─────────
 
     const NS = 'sideBrowser'
-    const ID = '@jetecho/dsh-side-browser'
+    const ID = '@jetecho/dsh-side-browser-plus'
     const KIND = 'browser'
     const CHANNEL = '/side-browser'
     const SETTINGS_KEY = 'dsh.side-browser.settings.v1'
@@ -45,7 +45,7 @@ window.__ModuleLoader__.load({
     /** Stable identity of this DSH window; a hot reload replaces the implementation, not the window. */
     const CLIENT_ID = (globalThis.__dshSideBrowserWindowId ??= 'w-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36))
     /** Source stamp reported with every poll, to tell which build a window runs. */
-    const BUILD = '2026-12-24.45'
+    const BUILD = '2026-12-24.46'
     const MIN_SIZE = 200
     const MAX_SIZE = 7680
     const MAX_FULLPAGE_HEIGHT = 6000
