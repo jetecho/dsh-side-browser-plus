@@ -1,6 +1,6 @@
-# 侧边浏览器增强（`@jetecho/dsh-side-browser`）
+# @jetecho/dsh-side-browser
 
-替换 DSH 右侧栏的内置浏览器，并加上三样东西：
+侧边浏览器增强：替换 DSH 右侧栏的内置浏览器，提供自由尺寸视口、聊天控制，以及全屏时悬浮的当前会话聊天卡片。
 
 - **自由尺寸模式**：给页面设定分辨率（视口宽 × 高），页面按这个尺寸布局，再缩放显示在面板里。
 - **聊天控制**：会话里的助手可以用 `browser_*` 工具操作这个浏览器（导航、读页面、点击、输入、截图、执行脚本）。
@@ -167,7 +167,6 @@ client.js          Client 半：标签页接管、<webview> 载体、自由尺�
 cordis.patch.yml   Loader 行
 locale/zh.json     locale/en.json   插件页展示的名称与简介
 icon.svg
-docs/              DETAIL.md、DETAIL.zh.md、640×300 preview.svg
 scripts/           check.mjs、harness.mjs、acceptance.mjs、host.mjs、lib/inspector.mjs、publish.ps1（在 DSH 沙箱里推送 GitHub 用）
 ```
 

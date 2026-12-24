@@ -1,7 +1,6 @@
 {
   "meta": {
     "title": "Side Browser Plus",
-    "description": "Replaces the Sidebar Browser in the right panel; the Browser tabs you open with Ctrl+T are taken over. The Display mode switch beside the address bar chooses Normal (the page follows the panel) or Free size, which lays the page out at the W and H you set and scales it for display; Scaling offers Fit, Fit width, Actual size, or Fixed percentage. Use the Sidebar's own fullscreen button and the current session floats over the bottom-right corner of the page: the chat button opens a card with the session's status and input box, the arrow expands the conversation, the minus folds it back to a floating button, and the edges resize it. Ask the assistant in the chat to open, read, click, type, scroll, screenshot, or run scripts: it drives this browser with its browser_* tools. Limits: tool control works only in the desktop app and accepts only HTTP(S) URLs without credentials; screenshots need the DSH window and the target tab visible, and clicks, key presses, and Enter to submit need the session on screen. Turning the plugin off restores the built-in browser and removes these tools and the floating chat.",
-    "detail": "docs/DETAIL.md"
+    "description": "Replaces the built-in browser in DSH's right sidebar with a free-size viewport, chat-driven browser tools, and a floating chat card for the current session in fullscreen. Tool control is desktop-only; turning the plugin off restores the built-in browser."
   }
 }
