@@ -1,4 +1,4 @@
-# 侧边浏览器增强（`@local/dsh-side-browser`）
+# 侧边浏览器增强（`@jetecho/dsh-side-browser`）
 
 替换 DSH 右侧栏的内置浏览器，并加上三样东西：
 
@@ -93,12 +93,12 @@ git clone https://github.com/jetecho/dsh-side-browser.git
 ```
 
 ```
-@local/dsh-side-browser  link:<仓库目录>
+@jetecho/dsh-side-browser  link:<仓库目录>
 ```
 
 - **重新安装 / 换目录**：DSH 的「插件」页添加本地目录，或在 Host 侧重装：
   `ctx.pluginManager.installBundle('link:<仓库目录>', { enabled: true })`
-- **卸载**：插件页里移除，或 `ctx.pluginManager.removeBundle('@local/dsh-side-browser')`。卸载后内置浏览器立刻恢复。
+- **卸载**：插件页里移除，或 `ctx.pluginManager.removeBundle('@jetecho/dsh-side-browser')`。卸载后内置浏览器立刻恢复。
 - **更新**：在仓库目录里 `git pull`；`client.js` 的变化由 DSH 的 HMR 自动生效，`index.js` 有变化时在插件页停用再启用一次。
 
 需要 DSH 桌面应用 0.4.0-alpha.1 或更新（`engines.dsh: ^0.4.0-alpha.1`），普通网页里打开 DSH 时只有浏览功能，不能被工具控制。

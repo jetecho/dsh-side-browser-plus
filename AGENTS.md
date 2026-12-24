@@ -1,4 +1,4 @@
-# AGENTS.md — `@local/dsh-side-browser`
+# AGENTS.md — `@jetecho/dsh-side-browser`
 
 > 给在 DSH 里维护这个插件的智能体。**先读完本文件再改任何文件。**
 >

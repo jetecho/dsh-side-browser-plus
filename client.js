@@ -20,7 +20,7 @@
  * browser. A plain web page falls back to a sandboxed iframe without automation.
  */
 window.__ModuleLoader__.load({
-  id: '@local/dsh-side-browser',
+  id: '@jetecho/dsh-side-browser',
   factory(require) {
     'use strict'
 
@@ -31,7 +31,7 @@ window.__ModuleLoader__.load({
     // ───────── constants ─────────
 
     const NS = 'sideBrowser'
-    const ID = '@local/dsh-side-browser'
+    const ID = '@jetecho/dsh-side-browser'
     const KIND = 'browser'
     const CHANNEL = '/side-browser'
     const SETTINGS_KEY = 'dsh.side-browser.settings.v1'
