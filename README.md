@@ -105,7 +105,7 @@
 从 GitHub 克隆本仓库（或下载 ZIP 解压），然后在 DSH 的「插件」页添加该目录；装上后是一个 `link:` 行，指向你放它的位置：
 
 ```
-git clone https://github.com/jetecho/dsh-side-browser.git
+git clone https://github.com/jetecho/dsh-side-browser-plus.git
 ```
 
 ```

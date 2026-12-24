@@ -221,7 +221,7 @@ DSH 插件规范以 `dsh-doc` 技能为权威，装好的 DSH 才是最终权威
 
 ## 10. 基线与回退
 
-- 本仓库以 MIT 协议公开在 GitHub（`jetecho/dsh-side-browser`）：远端 `main` 是默认分支，对应本地 `feat/dsh-conformance`；`master` 原样推成 `master`。下面两个 zip 是作者本机的文件，不在仓库里；克隆下来的人用 Git 历史回退即可。
+- 本仓库以 MIT 协议公开在 GitHub（`jetecho/dsh-side-browser-plus`；2026-12-24 由 `dsh-side-browser` 改名，旧地址由 GitHub 301 转到新名）：远端 `main` 是默认分支，推送时由当前工作分支推成（见第 8 节 `publish.ps1`）；`master` 原样推成 `master`。下面两个 zip 是作者本机的文件，不在仓库里；克隆下来的人用 Git 历史回退即可。
 - **Git**：`master` 上的第一个提交是基线。回到它用 `git switch master`；工作分支上新增的文件不会因此消失，先 `git clean -nd` 看会删掉什么，再决定是否 `git clean -fd`。回退后 Client 半自动热更新，`index.js` 有变化时再让 profile 重算一次。
 - `D:\dsh_ext\baseline\dsh-side-browser-like-zcode-20261223-user-tested.zip`：用户实测过的版本（Client `2026-12-23.17`）。
 - `D:\dsh_ext\baseline\dsh-side-browser-like-zcode-20261223-handoff.zip`：基线提交的内容（`git archive HEAD` 的输出，Client `2026-12-23.19`），没有 Git 时用。

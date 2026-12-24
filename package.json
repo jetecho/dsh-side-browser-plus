@@ -7,10 +7,10 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jetecho/dsh-side-browser.git"
+    "url": "git+https://github.com/jetecho/dsh-side-browser-plus.git"
   },
-  "bugs": "https://github.com/jetecho/dsh-side-browser/issues",
-  "homepage": "https://github.com/jetecho/dsh-side-browser#readme",
+  "bugs": "https://github.com/jetecho/dsh-side-browser-plus/issues",
+  "homepage": "https://github.com/jetecho/dsh-side-browser-plus#readme",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
