@@ -213,6 +213,7 @@
 **你的环境**（创造模式，这台机器是 Windows）：
 
 - shell 是 PowerShell；`node`（v24）和 `git` 在 PATH 里。没有 git 工具，git 命令在 PowerShell 里跑。
+- 推送 GitHub 用 `pwsh scripts/publish.ps1`（默认把当前分支推成 `origin/main`，`-DryRun` 只试推）。这个沙箱里 `git push` 拿不到凭据：git 启动每个 credential helper 都要经过 `sh.exe`，沙箱禁止它，`gh auth setup-git` 配的也是这种 helper，同样无效；也不要把令牌写进 `.git/config`。脚本从 `gh` 的登录临时组一个 Authorization 头给这一次调用，不落盘、不进输出。
 - 工具结果超过 8192 字符会被裁剪成开头 4096 加结尾 1024 字符。`client.js`、`index.js` 和脚本都要按范围分段读，不要一次读整个文件；自己打印的内容也要短。
 - 本文件由 `dsh-agent-instructions` 加载，上限 64 KiB（现在 22 KB），改写时不要越写越长。
 - `cordis_inspect`、`plugin_manager`、`subagent` 可用。没有完全访问权限时 `plugin_manager` 的每个动作都要用户批准，只在它的结果决定下一步时调用。
@@ -242,7 +243,7 @@
 
 ## 10. 基线与回退
 
-- 本仓库以 MIT 协议公开在 GitHub（`jetecho/dsh-side-browser`）。下面两个 zip 是作者本机的文件，不在仓库里；克隆下来的人用 Git 历史回退即可。
+- 本仓库以 MIT 协议公开在 GitHub（`jetecho/dsh-side-browser`）：远端 `main` 是默认分支，对应本地 `feat/dsh-conformance`；`master` 原样推成 `master`。下面两个 zip 是作者本机的文件，不在仓库里；克隆下来的人用 Git 历史回退即可。
 - **Git**：`master` 上的第一个提交是交接基线。回到它用 `git switch master`；工作分支上新增的文件不会因此消失，先 `git clean -nd` 看会删掉什么，再决定是否 `git clean -fd`。回退后 Client 半自动热更新，`index.js` 有变化时再让 profile 重算一次。
 - `D:\dsh_ext\baseline\dsh-side-browser-like-zcode-20261223-user-tested.zip`：用户实测过的版本（Client `2026-12-23.17`）。
 - `D:\dsh_ext\baseline\dsh-side-browser-like-zcode-20261223-handoff.zip`：基线提交的内容（`git archive HEAD` 的输出，Client `2026-12-23.19`），没有 Git 时用。

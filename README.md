@@ -170,7 +170,7 @@ cordis.patch.yml   Loader 行
 locale/zh.json     locale/en.json   插件页展示的名称与简介
 icon.svg
 docs/              DETAIL.md、DETAIL.zh.md、640×300 preview.svg
-scripts/           check.mjs、harness.mjs、acceptance.mjs、host.mjs、lib/inspector.mjs
+scripts/           check.mjs、harness.mjs、acceptance.mjs、host.mjs、lib/inspector.mjs、publish.ps1（在 DSH 沙箱里推送 GitHub 用）
 ```
 
 ## 许可证
