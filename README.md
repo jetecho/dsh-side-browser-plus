@@ -116,7 +116,7 @@ dsh plugin --profile desktop add @jetecho/dsh-side-browser-plus
 
 装的是预构建好的文件，没有构建步骤，不需要任何授权。装完重启 DSH 桌面应用，右侧栏的浏览器就换成了本插件；之后在「插件」页里启用 / 停用。
 
-- **更新**：重新执行一次 `add`（可带版本，如 `@jetecho/dsh-side-browser-plus@0.1.1`），再重启 DSH。
+- **更新**：重新执行一次 `add`（可带版本，如 `@jetecho/dsh-side-browser-plus@0.1.2`），再重启 DSH。
 - **卸载**：`dsh plugin --profile desktop remove @jetecho/dsh-side-browser-plus`，或 `ctx.pluginManager.removeBundle('@jetecho/dsh-side-browser-plus')`。卸载后内置浏览器立刻恢复。
 
 ### 其它方式
