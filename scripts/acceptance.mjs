@@ -5,7 +5,9 @@
 // It drives the browser tab of the Session the DSH window shows, through the plugin's own
 // Host handle (`ctx.get('sideBrowser')`), reached over the experimental Inspector. Page input is
 // checked on probe elements the script adds to the page itself (a button and a text field), so
-// nothing on the page of the test site gets clicked or typed into.
+// nothing on the page of the test site gets clicked or typed into. The element picker is checked
+// the same way: the probe button is picked, and the quote it puts into the Session's input box is
+// removed again through its own removal control.
 //
 //   --list        only report what is open (windows, Sessions, tabs, diagnostics); changes nothing
 //   --current     drive the browser tab that is in front instead of a tab of the script's own
@@ -450,6 +452,71 @@ try {
     if (!onScreen) return REFUSED
     const seen = await evaluate(session, PROBE_STATE)
     expect(seen.clicks === before + 2 && Math.max(...seen.details) === 2, `${seen.clicks - before} click(s), details ${JSON.stringify(seen.details)}`)
+  })
+
+  // ── selecting a page element for the chat ──
+  // The picker swallows the press that picks, so the page must not see it; the quote lands in the
+  // input box of the Session under test, which stays editable for it, and goes away again.
+  const pickState = async () => {
+    let state
+    for (let attempt = 0; attempt < 20; attempt++) {
+      state = await send(session, { type: 'ui' })
+      if (state.picking !== true) return state
+      await new Promise((resolve) => setTimeout(resolve, 150))
+    }
+    return state
+  }
+  const composer = async () => (await send(session, { type: 'diag' })).mainComposer ?? {}
+  await step('pick element: the toolbar offers the pick button', async () => {
+    const chrome = (await send(session, { type: 'diag' })).dom?.chrome ?? []
+    const found = chrome.find((item) => /选择网页元素加入聊天|Select a page element for the chat/.test(item.what))
+    expect(found !== undefined, `the toolbar shows ${JSON.stringify(chrome.map((item) => item.what))}`)
+    return `${found.rect.width}x${found.rect.height}`
+  })
+
+  let quotesBeforePick = 0
+  await step('pick element: a press on the page becomes a quote in the chat', async () => {
+    if (!onScreen) throw new Skipped('the tab is not displayed')
+    const probe = await evaluate(session, PROBE)
+    quotesBeforePick = (await composer()).quotes ?? 0
+    const clicks = (await evaluate(session, PROBE_STATE)).clicks
+    const started = await send(session, { type: 'ui', pick: 'start' })
+    expect(started.picking === true, `the pick did not start: ${started.pickError ?? 'no error reported'}`)
+    try {
+      await send(session, { type: 'click', x: probe.x, y: probe.y })
+      const state = await pickState()
+      expect(state.picking === false, 'the pick stayed open after the press')
+    } finally {
+      await send(session, { type: 'ui', pick: 'stop' }).catch(() => {})
+    }
+    const seen = await evaluate(session, PROBE_STATE)
+    expect(seen.clicks === clicks, `the page saw the picking press: ${clicks} -> ${seen.clicks} click(s)`)
+    const after = await composer()
+    expect(after.quotes === quotesBeforePick + 1, `the input box shows ${after.quotes} quote(s), expected ${quotesBeforePick + 1}`)
+    expect(/probe/.test(after.quoteText ?? ''), `the quote reads ${JSON.stringify(after.quoteText)}`)
+    return `quote ${JSON.stringify(after.quoteText)}`
+  })
+
+  await step('pick element: the quote is removed again', async () => {
+    const reply = await send(session, { type: 'ui', removeQuotes: 'probe' })
+    const after = await composer()
+    expect(reply.removed >= 1 && after.quotes === quotesBeforePick, `${reply.removed} removed; ${JSON.stringify(after)}; before the pick there were ${quotesBeforePick}`)
+    return `${reply.removed} removed`
+  })
+
+  await step('pick element: Escape in the page cancels the pick', async () => {
+    if (!onScreen) throw new Skipped('the tab is not displayed')
+    const before = (await composer()).quotes ?? 0
+    const started = await send(session, { type: 'ui', pick: 'start' })
+    expect(started.picking === true, `the pick did not start: ${started.pickError ?? 'no error reported'}`)
+    try {
+      await send(session, { type: 'press', key: 'Escape' })
+      const state = await pickState()
+      expect(state.picking === false, 'the pick stayed open after Escape')
+    } finally {
+      await send(session, { type: 'ui', pick: 'stop' }).catch(() => {})
+    }
+    expect(((await composer()).quotes ?? 0) === before, 'a cancelled pick left a quote behind')
   })
 
   const TEXT = 'dsh acceptance 2026'

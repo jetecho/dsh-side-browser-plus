@@ -42,6 +42,18 @@
 
 全屏时主区域的会话被盖住，所以同一时刻只有一个输入框可见；两处绑定的是同一份输入状态。
 
+### 选择网页元素加入聊天
+
+工具栏上那个带点击图标的按钮（悬停提示「选择网页元素加入聊天」）用来把页面上的某个元素指给助手：
+
+1. 点一下按钮进入选取：鼠标在页面里移动时，所指的元素会高亮并标出标签和尺寸，页面上方有一条提示，按钮保持按下状态。
+2. 在要问的元素上点一下，选取结束，元素作为一条**引用**加入当前会话的输入框。输入框里只显示「网页元素 + 元素文字」的小卡片，悬停能看到页面、元素和选择器；接着输入问题发送即可。发出去的内容带有页面地址和标题、元素的角色和名称、一个 `browser_click` / `browser_type` 能直接用的 CSS 选择器、元素的文字和 HTML（过长会截断）。
+3. 不想选了：按 `Esc`、点提示条上的「取消选择」、再点一次按钮，或者切到别的标签页、让页面跳转，都会退出选取，什么也不加入。
+
+这条引用和 DSH 自己「引用会话文字」是同一种东西：卡片上的 × 可以删掉它，发送后模型看到的是一段引用块，里面注明页面内容是不可信数据。输入框正在发送、或有命令在执行时加不进去，浏览器里会提示一句。全屏且聊天收成圆钮时，选中后会自动打开输入框。
+
+这个功能只在桌面应用里可用；页面里嵌的 iframe 和 Shadow DOM 内部的元素只能选到外层容器。
+
 ### 由聊天控制
 
 直接对助手说，例如：
@@ -83,6 +95,7 @@
 - 一次性操作（点击、输入）串行执行；某个页面调用若一直不返回，这个窗口会在约 100 秒后放弃该命令并继续处理后续命令。
 - DSH 的内部输入框同一时刻只把一个 Lexical editor 绑定到最后一个挂载的 composer。全屏聊天浮窗挂载第二个 composer 后，离开全屏时插件会把同一个 editor 重新绑定回主会话输入框；若插件热更新时主输入框已经失联，也会从组件属性恢复绑定，所以输入文字不会只留在 DOM 里与 hint 重叠。
 - 本插件是手写的 JavaScript，没有经过 DSH 的 TypeScript 构建链，接口变化（如 0.4 之后）需要人工对照。
+- **元素选取只在桌面应用里可用，并且只看页面的主文档。** 嵌入的 iframe、Shadow DOM 里面的元素只能选到它们的外层容器；页面跳转、标签页隐藏或关闭时选取自动结束。加入聊天走 DSH 输入框的引用机制，输入框正在发送或被命令占用时会被拒绝，浏览器里会提示。
 
 ## 安装与卸载
 
@@ -116,6 +129,7 @@ git clone https://github.com/jetecho/dsh-side-browser.git
 - **Client 半（`client.js`）**：以 `extension` 优先级注册 `browser` 标签页类型（内置实现是 `builtin`，同一种类 extension 生效），窗口长轮询 Host 领取命令，在自己的 Electron `<webview>` 上执行。`<webview>` 的租约、分区、引导流程与桌面壳的安全校验都沿用内置浏览器的做法。
 - **自由尺寸**：`<webview>` 的布局尺寸设为 W × H，外层用 `transform: scale(s)` 缩放显示，所以页面看到的视口正好是 W × H。工具侧的鼠标 / 键盘事件走 guest 自己的坐标系，不受缩放影响。
 - **聊天浮窗**：复用 DSH 共享的 `conversation.content` 工厂，以 `embedded` 变体再渲染一份当前会话；只在全屏且浮窗开启时挂载，`position: absolute` 压在页面右下角，不占页面宽度。折叠时把工厂的 `views` 本地插槽换成返回 `null` 的组件，只剩输入框。
+- **元素选取**：`<webview>` 不把鼠标事件交给外层，所以选取器是一段注入页面的脚本（`SB_PICKER`）：悬停时在页面里画高亮框，选取期间拦下页面的鼠标和键盘事件，按下时把元素描述成纯数据（角色、名称、唯一 CSS 选择器、文字、HTML）回传。窗口侧用它调用会话包下发给会话级插槽的 `inputActions.insertQuote(text, summary)`，把引用加进输入框。页面跳转、标签页隐藏或关闭时窗口侧自行结束选取，不依赖页面回应。
 - **重载恢复**：地址和每个标签页自己的视图（常规 / 自由、宽高、缩放方式）按会话保存在 `localStorage`。插件热更新后页面会自动回来并恢复该标签页的视图；应用冷启动后与内置浏览器一样，需要点一下「恢复页面」。旧数据没有视图字段时继续用「最近一次的设置」。
 - **为什么仍用 `localStorage`**：内置浏览器的 `defineStore({ persist: 'dsh.sidebar-browser.v1' })` 是打包进内置 Client 包的实现；当前运行的 Client 服务目录没有第三方可注入的 Store 服务，`Builtin` 也没有暴露它。虽然窗口模块表目前能 `require('@deepseek-ai/dsh-client-store')`，但它是未文档化的 DSH Client 内部包，项目规范也禁止插件 require 任何 DSH Client 包，因此本插件不依赖它，保留按会话分键的 `localStorage` 存储（兼容旧记录并持久化各标签页视图）。
 
@@ -155,7 +169,7 @@ await ctx.get('sideBrowser').send(session, { type: 'diag', captures: true }, { t
 await ctx.get('sideBrowser').send(session, { type: 'ui', fullscreen: true, chat: { state: 'expanded' } })
 ```
 
-`ui` 不带字段时只读，返回 `{ fullscreen, expanded, chat, defaults, sizePicked }`；带 `expanded`（右侧栏是否展开）、`chat`（浮窗的 `state`（`button` 悬浮按钮 / `compact` 紧凑 / `expanded` 展开）/ `width` / `height`）、`defaults`（新标签页的默认视图）或 `sizePicked` 时会写入。右侧栏是窗口级设置，其余是进程级设置，都作用于屏幕上的会话。
+`ui` 不带字段时只读，返回 `{ fullscreen, expanded, chat, defaults, sizePicked, picking }`（`picking`：当前标签页是否正在选取元素）；带 `expanded`（右侧栏是否展开）、`chat`（浮窗的 `state`（`button` 悬浮按钮 / `compact` 紧凑 / `expanded` 展开）/ `width` / `height`）、`defaults`（新标签页的默认视图）或 `sizePicked` 时会写入；`pick`（`'start'` / `'stop'`）开始或结束当前标签页的元素选取，等同工具栏按钮，没起来时回复里带 `pickError`；`removeQuotes`（一段文本）按卡片上的 × 移除显示文字包含它的引用，只供验收脚本清理。右侧栏是窗口级设置，其余是进程级设置，都作用于屏幕上的会话。
 
 文件：
 
@@ -167,6 +181,7 @@ client.js          Client 半：标签页接管、<webview> 载体、自由尺�
 cordis.patch.yml   Loader 行
 locale/zh.json     locale/en.json   插件页展示的名称与简介
 icon.svg
+docs/click.svg     工具栏「选择网页元素加入聊天」按钮的图标源文件（路径数据内联在 client.js）
 scripts/           check.mjs、harness.mjs、acceptance.mjs、host.mjs、lib/inspector.mjs、publish.ps1（在 DSH 沙箱里推送 GitHub 用）
 ```
 

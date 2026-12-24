@@ -164,6 +164,21 @@ if (view.error === undefined) {
   check(normal.error === undefined && normal.value?.mode === 'normal', 'the normal mode returns', normal.error?.message ?? normal.value)
 }
 
+// Selecting a page element for the chat. The face carries both operations, and without a displayed
+// page a pick refuses at once and never leaves the tab marked as picking.
+check(['pickElement', 'cancelPick'].every((key) => typeof face[key] === 'function'), 'the body face carries the pick operations')
+const controller = debug.tabs.get('s1')?.controllers.get('t1')
+check(controller !== undefined, 'a tab whose mount failed still has its controller')
+const pick = await attempt(() => face.pickElement('t1'))
+check(pick.error !== undefined && /cannot drive the page|no page open/.test(pick.error.message), 'a pick refuses without a page', pick.error?.message ?? pick.value)
+check(controller?.getSnapshot().picking === false, 'a refused pick leaves the tab not picking', controller?.getSnapshot().picking)
+face.cancelPick('t1', 'test')
+const pickHandle = await attempt(() => debug.debug({ type: 'ui', pick: 'start' }))
+check(pickHandle.error === undefined && pickHandle.value?.picking === false && typeof pickHandle.value.pickError === 'string',
+  'the ui handle reports a pick that could not start', pickHandle.error?.message ?? pickHandle.value)
+const unknown = await attempt(() => face.pickElement('no-such-tab'))
+check(unknown.error === undefined && unknown.value?.status === 'cancelled', 'a pick on a tab that does not exist is cancelled', unknown.error?.message ?? unknown.value)
+
 const disposal = await attempt(async () => {
   for (const disposer of disposers.reverse()) await disposer()
 })

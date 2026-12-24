@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Side Browser Plus",
-    "description": "Replaces the built-in browser in DSH's right sidebar with a free-size viewport, chat-driven browser tools, and a floating chat card for the current session in fullscreen. Tool control is desktop-only; turning the plugin off restores the built-in browser."
+    "description": "Replaces the built-in browser in DSH's right sidebar with a free-size viewport, chat-driven browser tools, a page element picker that quotes into the chat, and a floating chat card for the current session in fullscreen. Tool control is desktop-only; turning the plugin off restores the built-in browser."
   }
 }

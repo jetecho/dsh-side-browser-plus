@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Replaces the Sidebar Browser: free-size viewport mode, chat-driven browser tools, and a floating chat card over the fullscreen page",
+  "description": "Replaces the Sidebar Browser: free-size viewport mode, chat-driven browser tools, a page element picker that quotes into the chat, and a floating chat card over the fullscreen page",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -24,6 +24,7 @@
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
+    "docs/click.svg",
     "README.md"
   ],
   "engines": {
