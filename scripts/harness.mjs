@@ -162,6 +162,11 @@ if (view.error === undefined) {
   check(clamped.error === undefined && clamped.value?.viewport?.width >= 200 && clamped.value?.viewport?.height <= 7680, 'viewport sizes are clamped to the accepted range', clamped.error?.message ?? clamped.value)
   const normal = await attempt(() => debug.debug({ type: 'viewport', mode: 'normal' }))
   check(normal.error === undefined && normal.value?.mode === 'normal', 'the normal mode returns', normal.error?.message ?? normal.value)
+  // A tool's viewport is for its own tab: it must not choose what new tabs start from. (It used to, and a
+  // size set for a screenshot became the default for new tabs in every session.)
+  const afterTool = await attempt(() => debug.debug({ type: 'ui' }))
+  check(afterTool.error === undefined && afterTool.value?.sizePicked === false && afterTool.value?.defaults?.width !== 390,
+    'a tool-set size does not become the default for new tabs', afterTool.error?.message ?? afterTool.value)
 }
 
 // Selecting a page element for the chat. The face carries both operations, and without a displayed

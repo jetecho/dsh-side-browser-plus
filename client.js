@@ -39,11 +39,13 @@ window.__ModuleLoader__.load({
     const KIND = 'browser'
     const CHANNEL = '/side-browser'
     const SETTINGS_KEY = 'dsh.side-browser.settings.v1'
+    /** Records saved before this version may hold a size a tool set for its own tab; see loadSettings. */
+    const SETTINGS_VERSION = 2
     const TABS_PREFIX = 'dsh.side-browser.tabs.v1.'
     /** Stable identity of this DSH window; a hot reload replaces the implementation, not the window. */
     const CLIENT_ID = (globalThis.__dshSideBrowserWindowId ??= 'w-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36))
     /** Source stamp reported with every poll, to tell which build a window runs. */
-    const BUILD = '2026-12-24.44'
+    const BUILD = '2026-12-24.45'
     const MIN_SIZE = 200
     const MAX_SIZE = 7680
     const MAX_FULLPAGE_HEIGHT = 6000
@@ -504,8 +506,10 @@ window.__ModuleLoader__.load({
       const chat = isRecord(source.chat) ? source.chat : {}
       const size = screenResolution()
       return {
+        version: SETTINGS_VERSION,
         defaults: normalizeView(defaults, { mode: 'normal', width: size.width, height: size.height, scale: 'fit' }),
-        // False until a size is chosen in the toolbar or by a tool: until then new tabs follow the display.
+        // False until a size is chosen in the toolbar: until then new tabs follow the display. A tool's
+        // `browser_viewport` sizes its own tab only and never counts (it used to; see loadSettings).
         sizePicked: source.sizePicked === true,
         chat: {
           // No `enabled`: the chat is never hidden as a whole, only folded to its launcher, so a
@@ -529,7 +533,12 @@ window.__ModuleLoader__.load({
     }
 
     function loadSettings() {
-      try { return normalizeSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null')) } catch { return normalizeSettings({}) }
+      let record = null
+      try { record = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null') } catch { record = null }
+      const next = normalizeSettings(record)
+      // Up to version 1 a tool's viewport also chose the size new tabs start from, so a recorded pick may
+      // be a size some tool set for its own screenshots: follow the display again until the toolbar chooses.
+      return isRecord(record) && record.version === SETTINGS_VERSION ? next : { ...next, sizePicked: false }
     }
 
     /**
@@ -2601,8 +2610,11 @@ window.__ModuleLoader__.load({
       }
 
       /**
-       * Make a tab's view what new tabs start from. `picked` marks the size as a choice: a view
-       * that only switched mode or scaling keeps following the display until a size is set.
+       * Make a tab's view what new tabs start from; only the toolbar goes through here. A tool's
+       * `viewport` command sizes its own tab and must not: these settings are process-wide, so a size
+       * some tool set for its screenshots became the default for new tabs in every session.
+       * `picked` marks the size as a choice: a view that only switched mode or scaling keeps
+       * following the display until a size is set.
        */
       const remember = (controller, picked) => {
         const next = viewOf(controller)
@@ -2750,8 +2762,8 @@ window.__ModuleLoader__.load({
           if (type === 'viewport') {
             const controller = pick(cmd.tab)
             const view = { mode: cmd.mode, width: cmd.width, height: cmd.height, scale: cmd.scale }
+            // This tab only; new tabs keep starting from what the user chose in the toolbar.
             controller.setView(view)
-            remember(controller, view.width !== undefined || view.height !== undefined)
             const settled = await controller.settleViewport(3000)
             return {
               mode: controller.mode, viewport: controller.summary().viewport, tabs: list(),

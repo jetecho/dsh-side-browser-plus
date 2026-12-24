@@ -100,7 +100,7 @@
 - **没显示的标签页**（不是当前标签页，或所在会话不在屏幕上）的 `<webview>` 不参与布局（`offsetWidth` 为 0）。这时脚本、文字输入（`insertText`）、滚动可用，但**鼠标和按键事件不会送达页面**。`requireInput()` 会在这种情况下让点击 / 按键 / 带 `submit` 的输入明确失败。不要去掉这个检查，也不要改成合成事件。
 - **窗口不可见时，页面比元素晚一点才拿到新尺寸**：`settleViewport()` 等页面报告新尺寸后才让 `browser_viewport` 返回；等不到就在结果里加 `note`。
 - **新开标签页、全屏、右侧栏展开 / 收起是窗口级操作，聊天浮窗和「最近一次设置」是进程级设置**：它们都作用于屏幕上的那个会话，与命令发给哪个会话无关。
-- **自由模式的默认尺寸跟随屏幕**：`settings.sizePicked` 为 false 时，新标签页的自由尺寸取 `screenResolution()`（`screen.width/height × devicePixelRatio`，设备像素），每次取用都重算；工具栏或 `browser_viewport` 一旦设定过宽高就记为已手选，之后沿用「最近一次设置」。不要把旧版写死的 1440 × 900 当默认值。
+- **自由模式的默认尺寸跟随屏幕**：`settings.sizePicked` 为 false 时，新标签页的自由尺寸取 `screenResolution()`（`screen.width/height × devicePixelRatio`，设备像素），每次取用都重算；**只有在工具栏里设过宽高**才记为已手选，之后沿用「最近一次设置」。`browser_viewport`（`viewport` 命令）只改它指定的标签页，不碰这份进程级设置：2026-12-24 之前工具也记，结果助手为自己截图设的小尺寸泄漏成了所有会话新标签页的默认值（用户的新标签页变成 1280 × 900）。设置记录带 `version: 2`，`loadSettings` 读到旧版记录时把 `sizePicked` 清零（旧记录里的手选可能来自工具）。不要把旧版写死的 1440 × 900 当默认值。
 - Electron 对 webview 的限制沿用内置浏览器：必须通过 `globalThis.dshDesktop.browser.acquire(workspace)` 取租约；guest 是沙盒，弹窗、下载、权限请求被拒，DSH 自己的端口被拦（5173 这类端口可以）。
 
 **自由尺寸**
