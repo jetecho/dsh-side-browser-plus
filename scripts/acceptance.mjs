@@ -43,7 +43,7 @@ if (!/^https?:\/\//.test(TEST_URL)) {
   console.error(`not an accepted test address: ${TEST_URL}`)
   process.exit(2)
 }
-if (!LOCAL.test(TEST_URL)) console.log(`NOTE  ${TEST_URL} is not a local page; the project convention is to test against http://127.0.0.1:5173/ only`)
+if (!LOCAL.test(TEST_URL)) console.log(`NOTE  ${TEST_URL} is not a local page: the script adds probe elements to it and clicks them, so prefer a local test page (any port)`)
 
 /** A check that could not run because its precondition is absent. */
 class Skipped extends Error {}
