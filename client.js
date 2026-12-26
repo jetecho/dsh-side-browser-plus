@@ -45,7 +45,7 @@ window.__ModuleLoader__.load({
     /** Stable identity of this DSH window; a hot reload replaces the implementation, not the window. */
     const CLIENT_ID = (globalThis.__dshSideBrowserWindowId ??= 'w-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36))
     /** Source stamp reported with every poll, to tell which build a window runs. */
-    const BUILD = '2026-12-24.46'
+    const BUILD = '2026-12-26.1'
     const MIN_SIZE = 200
     const MAX_SIZE = 7680
     const MAX_FULLPAGE_HEIGHT = 6000
@@ -2454,10 +2454,14 @@ window.__ModuleLoader__.load({
         },
         broken: [...root.querySelectorAll('[data-plugin-error], [data-factory-error], [data-entry-error]')].map((node) => node.outerHTML.slice(0, 240)),
         // The toolbar and device row, to judge the layout without seeing it.
-        chrome: [...root.querySelectorAll('.sb-toolbar > *, .sb-device > *, .sb-device')].map((node) => ({
-          what: node.className.split(' ')[0] + (node.getAttribute('aria-label') ? ':' + node.getAttribute('aria-label') : node.tagName === 'SELECT' ? ':' + node.getAttribute('aria-label') : '') + (node.tagName === 'BUTTON' || node.tagName === 'SPAN' ? ':' + (node.textContent || '').trim().slice(0, 8) : ''),
-          rect: rectOf(node),
-        })),
+        chrome: [...root.querySelectorAll('.sb-toolbar > *, .sb-device > *, .sb-device')].map((node) => {
+          // A tooltip anchor has no accessible name of its own; report the control's so the diagnostics tell buttons apart.
+          const label = node.getAttribute('aria-label') ?? node.querySelector('button, input, select')?.getAttribute('aria-label')
+          return {
+            what: node.className.split(' ')[0] + (label ? ':' + label : '') + (node.tagName === 'BUTTON' || node.tagName === 'SPAN' ? ':' + (node.textContent || '').trim().slice(0, 8) : ''),
+            rect: rectOf(node),
+          }
+        }),
       }
     }
 
@@ -2707,8 +2711,14 @@ window.__ModuleLoader__.load({
               // The toolbar's pick button. The pick ends in its own time, so only its state is reported.
               const controller = active()
               if (controller === undefined) return { error: 'this session has no Sidebar Browser tab' }
-              if (cmd.pick === 'start') void controller.pickElement().catch((error) => { pickError = messageOf(error) })
-              else controller.cancelPick('stopped')
+              if (cmd.pick === 'start') {
+                // Press the real toolbar button: its handler is also what quotes the picked element into the chat.
+                const button = [...document.querySelectorAll('[data-sb-mark="pick"]')]
+                  .find((node) => node.closest('[data-side-browser-tab]')?.getAttribute('data-side-browser-tab') === controller.tabId)
+                if (button === undefined) pickError = 'the pick button is not mounted for the active tab'
+                else if (button.disabled) pickError = 'the pick button is disabled: the active tab has no automatable page on screen'
+                else button.click()
+              } else controller.cancelPick('stopped')
             }
             let removed
             if (typeof cmd.removeQuotes === 'string') removed = removeQuotesFromComposer(sessionId, cmd.removeQuotes)
@@ -2960,11 +2970,11 @@ window.__ModuleLoader__.load({
       }, anchor, shown ? h('span', { id, role: 'tooltip', className: 'sb-tooltip' }, label) : null)
     }
 
-    function ToolButton({ label, onPress, active, disabled, onClick, children, width, tip = 'center', expanded, controls, tipWhenDisabled = false }) {
+    function ToolButton({ label, onPress, active, disabled, onClick, children, width, tip = 'center', expanded, controls, tipWhenDisabled = false, mark }) {
       const button = h('button', {
         type: 'button', className: 'sb-tool', 'aria-label': label,
         'aria-pressed': onPress, 'data-active': active === true ? 'true' : undefined, disabled: disabled === true, onClick, style: width === undefined ? undefined : { width },
-        'aria-expanded': expanded, 'aria-controls': controls,
+        'aria-expanded': expanded, 'aria-controls': controls, 'data-sb-mark': mark,
       }, children)
       // A control that is greyed out usually has nothing to say; one that names a feature still does.
       return h(Tooltip, { label, align: tip, disabled: disabled === true && !tipWhenDisabled }, button)
@@ -3539,7 +3549,7 @@ window.__ModuleLoader__.load({
           }),
           h('div', { className: 'sb-divider' }),
           h(ToolButton, {
-            label: t('pick.element'), tip: 'end', tipWhenDisabled: true, onPress: picking,
+            label: t('pick.element'), tip: 'end', tipWhenDisabled: true, onPress: picking, mark: 'pick',
             disabled: !state.automatable || target === undefined || mountEpoch === 0,
             onClick: () => { if (picking) cancelPick(tab.id, 'toolbar'); else void pick() },
           }, h(PickIcon)),
@@ -3711,7 +3721,7 @@ window.__ModuleLoader__.load({
         uiWorkspace = scope.uiWorkspace
         scope.effect(() => () => { if (uiWorkspace === scope.uiWorkspace) uiWorkspace = undefined }, 'side-browser: optional uiWorkspace')
       })
-      const openWorkspace = (workspaceId, adopt) => { uiWorkspace?.openWorkspace(workspaceId, adopt) }
+      const openWorkspace = (workspaceId, adopt) => uiWorkspace?.openWorkspace(workspaceId, adopt) ?? Promise.resolve()
       const faceOf = (sessionId) => ({ ...ensureSession(sessionId).face, settings, sidebarRight, openWorkspace })
 
       /** Register the tab body and title for one carrier; leaving the scope disposes every page. */

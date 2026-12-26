@@ -72,6 +72,7 @@ async function boot(desktop) {
   }
   const document = {
     getElementById: () => null,
+    querySelectorAll: () => [],
     createElement: () => ({ style: {}, dataset: {}, setAttribute() {}, addEventListener() {}, remove() {}, classList: { add() {}, remove() {} } }),
     head: { append() {} },
     addEventListener() {}, removeEventListener() {}, visibilityState: desktop ? 'visible' : 'visible',
