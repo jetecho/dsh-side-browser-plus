@@ -4,7 +4,7 @@
 
 `@jetecho/dsh-side-browser-plus` — 替换 DSH 右侧栏的内置浏览器，提供自由尺寸视口、聊天控制、选择网页元素加入聊天，以及全屏时悬浮的当前会话聊天卡片。
 
-[![npm](https://img.shields.io/npm/v/@jetecho/dsh-side-browser-plus)](https://www.npmjs.com/package/@jetecho/dsh-side-browser-plus) [![DSH](https://img.shields.io/badge/DSH-0.4.0--alpha.1%2B-4A65E8)](https://github.com/deepseek-ai/deepseek-harness/releases) [![GitHub](https://img.shields.io/badge/repo-jetecho%2Fdsh--side--browser--plus-24292f?logo=github)](https://github.com/jetecho/dsh-side-browser-plus)
+[![npm](https://img.shields.io/npm/v/@jetecho/dsh-side-browser-plus)](https://www.npmjs.com/package/@jetecho/dsh-side-browser-plus) [![DSH](https://img.shields.io/badge/DSH-0.3.0--rc.4%20%7C%200.4.x-4A65E8)](https://github.com/deepseek-ai/deepseek-harness/releases) [![GitHub](https://img.shields.io/badge/repo-jetecho%2Fdsh--side--browser--plus-24292f?logo=github)](https://github.com/jetecho/dsh-side-browser-plus)
 
 - **自由尺寸模式**：给页面设定分辨率（视口宽 × 高），页面按这个尺寸布局，再缩放显示在面板里。
 - **聊天控制**：会话里的助手可以用 `browser_*` 工具操作这个浏览器（导航、读页面、点击、输入、截图、执行脚本）。
@@ -99,12 +99,12 @@
 - 页面里的 `file:` 及其它非 HTTP(S) 地址被拒绝，与内置浏览器和桌面壳的限制一致。
 - 一次性操作（点击、输入）串行执行；某个页面调用若一直不返回，这个窗口会在约 100 秒后放弃该命令并继续处理后续命令。
 - DSH 的内部输入框同一时刻只把一个 Lexical editor 绑定到最后一个挂载的 composer。全屏聊天浮窗挂载第二个 composer 后，离开全屏时插件会把同一个 editor 重新绑定回主会话输入框；若插件热更新时主输入框已经失联，也会从组件属性恢复绑定，所以输入文字不会只留在 DOM 里与 hint 重叠。
-- 本插件是手写的 JavaScript，没有经过 DSH 的 TypeScript 构建链，接口变化（如 0.4 之后）需要人工对照。
+- 本插件是手写的 JavaScript，没有经过 DSH 的 TypeScript 构建链，接口变化（如 0.3.0-rc.4 与 0.4.x 之间）需要人工对照。
 - **元素选取只在桌面应用里可用，并且只看页面的主文档。** 嵌入的 iframe、Shadow DOM 里面的元素只能选到它们的外层容器；页面跳转、标签页隐藏或关闭时选取自动结束。加入聊天走 DSH 输入框的引用机制，输入框正在发送或被命令占用时会被拒绝，浏览器里会提示。
 
 ## 安装与卸载
 
-需要 **DSH 桌面应用 0.4.0-alpha.1 或更新**（`engines.dsh: ^0.4.0-alpha.1`）。普通网页里打开 DSH 时只有浏览功能，不能被工具控制。
+需要 **DSH 桌面应用 0.3.0-rc.4（当前正式版）或 0.4.x**（`engines.dsh: ^0.3.0-rc.4 || ^0.4.0-alpha.1`）。当前正式版 0.3.0-rc.4 上已重新适配并跑通全部验收；0.4.0-alpha.1 / 0.4.1-alpha.1 上此前也验证过。普通网页里打开 DSH 时只有浏览功能，不能被工具控制。
 
 ### 从 npm 安装（推荐）
 
@@ -116,7 +116,7 @@ dsh plugin --profile desktop add @jetecho/dsh-side-browser-plus
 
 装的是预构建好的文件，没有构建步骤，不需要任何授权。装完重启 DSH 桌面应用，右侧栏的浏览器就换成了本插件；之后在「插件」页里启用 / 停用。
 
-- **更新**：重新执行一次 `add`（可带版本，如 `@jetecho/dsh-side-browser-plus@0.1.2`），再重启 DSH。
+- **更新**：重新执行一次 `add`（可带版本，如 `@jetecho/dsh-side-browser-plus@0.1.3`），再重启 DSH。
 - **卸载**：`dsh plugin --profile desktop remove @jetecho/dsh-side-browser-plus`，或 `ctx.pluginManager.removeBundle('@jetecho/dsh-side-browser-plus')`。卸载后内置浏览器立刻恢复。
 
 ### 其它方式
@@ -163,7 +163,7 @@ node scripts/host.mjs "<脚本>"       在 DSH 的 Host 里跑一段 async (ctx)
   - `callTimeoutMs`：Host 派发命令的默认时限，默认 60000，范围 1000–300000。
   - Client 的轮询重试间隔、看门狗、截图和输入超时是渲染端的安全边界，仍为固定常量；它们不随 Host 行配置下发，避免窗口端用错单位或误改后失去超时保护。
 - `client.js` 保持单文件，用 `// ───────── 名称 ─────────` 分段和 JSDoc 类型维护：实测手写工厂 `require('./模块.js')` 会被 `client-modules` 以 `invalid relative chunk request` 拒绝，自有子模块不会自动进入浏览器模块表；拆成多模块需要完整 Client 构建链。
-- 升级核对：本插件声明 `engines.dsh: ^0.4.0-alpha.1`。安装版 `docs/upgrade-guide/README.md` 编到 v0.4.0-alpha.1。2026-12-24 从 0.3.0-rc.4 升到 0.4.0-alpha.1 时对照了 `v0.3.0-rc.4` 与 `v0.4.0-alpha.1` 两节共 24 条：没有触及本插件使用的 Connection RPC、tools、slots 或 sidebarRight 接口；涉及 Workspace 的两条已在目标源码里核实，`openWorkspace(workspaceId, beforeOpen?, options?)`、`WorkspaceView.path`（改为主目录）与 `sessionIds` 均保留。下一次 DSH 升级仍应重新对照。
+- 升级核对：本插件声明 `engines.dsh: ^0.3.0-rc.4 || ^0.4.0-alpha.1`（`peerDependencies` 同样覆盖两代 `dsh-tools`，`schemastery` 为 `~3.20.1 || ~3.20.2-alpha.3`）。2026-12-26 回到本机安装的正式版 0.3.0-rc.4 重新适配：安装版 `docs/upgrade-guide/README.md` 只编到 `v0.3.0-rc.2`，没有 0.3.0-rc.4 → 0.4.x 的条目可读，于是直接对照安装版 0.3.0-rc.4 源码核对了插件用到的全部接口——Connection RPC（`call`/`handle` 与 owner 判定）、`ctx.tools.register`/`defineTool`、`attachments.saveImages`、`sidebar.right.pane.tab(.title)` 与 `sidebarRightTabs` 接管、`conversation.content` 工厂（`variant`/`phase`/`hero`/`onWorkspaceSelected`、局部 `views`）、会话标准 props（含 `inputActions.insertQuote(text, summary)` 与 `QuoteSummary` 的 `label`/`title`/`detail`/`body`）、`uiSession.provide`、`locale`、`workspaces`/`uiWorkspace.openWorkspace`、`dshDesktop.browser` 租约与内置浏览器的 `<webview>` 载体——均与插件用法一致。实机在 0.3.0-rc.4 上安装并通过 `scripts/acceptance.mjs` 40 项；修正了 `ui` 的 `pick: 'start'` 只启动选取器、不插入引用的问题（现在等同按下真实工具栏按钮），并让 `diag` 的工具栏清单带上按钮的无障碍名称。2026-12-24 从 0.3.0-rc.4 升到 0.4.0-alpha.1 的对照见提交 `0b0a59a`。下一次 DSH 升级仍应重新对照。
 
 诊断（仅开发用，没有对应的工具，只能在 Host 侧调用；`development: false` 时不提供 `sideBrowser` 句柄）：
 

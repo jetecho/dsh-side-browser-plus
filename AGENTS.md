@@ -13,7 +13,7 @@
 - **全屏聊天浮窗**：浏览器全屏时当前会话悬浮在页面右下角，可收成一个圆钮；点开是状态和输入框，再点展开会话内容。
 - **选择网页元素加入聊天**（2026-12-24 起）：工具栏按钮进入选取，在页面里点一个元素，它作为一条引用加入当前会话的输入框。
 
-用户可见的行为写在 `README.md`。插件已在 DSH 0.3.0-rc.4（桌面版）里由用户实测；2026-12-24 起声明 `engines.dsh: ^0.4.0-alpha.1`，在 DSH 0.4.0-alpha.1 上验证过加载、新开标签页、快照和截图（升级指南对照见 README「升级核对」）。
+用户可见的行为写在 `README.md`。插件同时支持 DSH 0.3.0-rc.4（当前安装的正式版）与 0.4.x：声明 `engines.dsh: ^0.3.0-rc.4 || ^0.4.0-alpha.1`，2026-12-26 在 0.3.0-rc.4 上重新对照安装版源码并通过 `scripts/acceptance.mjs` 全部 40 项；0.4.0-alpha.1 / 0.4.1-alpha.1 为此前验证过的版本（对照见 README「升级核对」）。
 
 | 文件 | 作用 |
 | --- | --- |
@@ -27,7 +27,7 @@
 
 ## 2. 动手前必须知道：这个目录是「活」的
 
-它正被用户运行中的 DSH 以 `link:D:\dsh_ext\dsh-side-browser-like-zcode` 链接（profile `desktop`）：
+它正被用户运行中的 DSH 以 `link:D:\code\dsh-side-browser` 链接（profile `desktop`）：
 
 - **每次保存 `client.js`，所有打开的 DSH 窗口立刻热更新**：插件实例重建，每个浏览器标签页重新挂载。页面会自动回来，各标签页的模式、宽高和缩放从逐标签的持久化记录恢复（见 README）。
 - **改 `index.js` 不会自动生效**：要让 profile 重算一次（`plugin_manager` 对这一行 `set_plugin` `enabled: true`，或停用再启用）。
@@ -167,7 +167,7 @@ DSH 插件规范以 `dsh-doc` 技能为权威，装好的 DSH 才是最终权威
 
 约定：
 
-- `engines.dsh` 以运行版本为下界，预发布后缀照抄；新增模块或 `docs/` 文件时同步 `package.json` 的 `files`。
+- `engines.dsh` 以运行版本为下界，预发布后缀照抄；要同时支持 0.3.0-rc.4 与 0.4.x，两段都写（`^0.3.0-rc.4 || ^0.4.0-alpha.1`——单独 `^0.3.0-rc.4` 不含 0.4.x）。新增模块或 `docs/` 文件时同步 `package.json` 的 `files`。
 - 不要由代码改写 profile 的 `cordis.patch.yml`。
 - `client.js` 保持单文件、分段加 JSDoc：手写工厂的相对 `require` 会被 `client-modules` 以 `invalid relative chunk request` 拒绝，自有子模块不会进入浏览器模块表。
 - DSH 升级后按 `dsh-upgrade-plugin` 技能处理：读安装版 `docs/upgrade-guide/README.md`，从插件实测过的版本起逐节对照本插件用到的面（Connection RPC、`tools`、slots、`sidebarRightTabs`、`uiWorkspace`），再决定是改声明还是改代码。最近一次对照记在 README「升级核对」。
