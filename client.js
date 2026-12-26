@@ -45,7 +45,7 @@ window.__ModuleLoader__.load({
     /** Stable identity of this DSH window; a hot reload replaces the implementation, not the window. */
     const CLIENT_ID = (globalThis.__dshSideBrowserWindowId ??= 'w-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36))
     /** Source stamp reported with every poll, to tell which build a window runs. */
-    const BUILD = '2026-12-26.1'
+    const BUILD = '2026-12-26.2'
     const MIN_SIZE = 200
     const MAX_SIZE = 7680
     const MAX_FULLPAGE_HEIGHT = 6000
@@ -1332,6 +1332,10 @@ window.__ModuleLoader__.load({
 
     function recordError(event) {
       const reason = event?.reason ?? event?.error?.message ?? event?.message
+      // Chromium reports a ResizeObserver cycle that missed its delivery frame through window
+      // error events. It is a browser notice (undelivered notifications are delivered again on
+      // the next frame), not an uncaught failure of this plugin.
+      if (typeof reason === 'string' && /^ResizeObserver loop (completed with undelivered notifications|limit exceeded)\.?$/.test(reason)) return
       ERRORS.push({ at: new Date().toISOString(), build: BUILD, message: String(reason ?? 'unknown error').slice(0, 400) })
       if (ERRORS.length > 30) ERRORS.splice(0, ERRORS.length - 30)
     }
@@ -3464,11 +3468,18 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         const stage = stageRef.current
         if (stage === null) return
-        const measure = () => { controllerOf(tab.id)?.setStage(stage.clientWidth, stage.clientHeight) }
+        const apply = () => { controllerOf(tab.id)?.setStage(stage.clientWidth, stage.clientHeight) }
+        // Applying the layout mutates the page host, so do it outside the ResizeObserver
+        // delivery step: a synchronous write there makes Chromium report a RO delivery cycle.
+        let frame
+        const measure = () => {
+          if (frame !== undefined) return
+          frame = requestAnimationFrame(() => { frame = undefined; apply() })
+        }
         const observer = new ResizeObserver(measure)
         observer.observe(stage)
-        measure()
-        return () => { observer.disconnect() }
+        apply()
+        return () => { observer.disconnect(); if (frame !== undefined) cancelAnimationFrame(frame) }
       }, [controllerOf, tab.id])
 
       const unknown = frame.address === 'unknown'
