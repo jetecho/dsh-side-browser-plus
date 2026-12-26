@@ -13,7 +13,7 @@
 - **全屏聊天浮窗**：浏览器全屏时当前会话悬浮在页面右下角，可收成一个圆钮；点开是状态和输入框，再点展开会话内容。
 - **选择网页元素加入聊天**（2026-12-24 起）：工具栏按钮进入选取，在页面里点一个元素，它作为一条引用加入当前会话的输入框。
 
-用户可见的行为写在 `README.md`。插件同时支持 DSH 0.3.0-rc.4（当前安装的正式版）与 0.4.x：声明 `engines.dsh: ^0.3.0-rc.4 || ^0.4.0-alpha.1`，2026-12-26 在 0.3.0-rc.4 上重新对照安装版源码并通过 `scripts/acceptance.mjs` 全部 40 项；0.4.0-alpha.1 / 0.4.1-alpha.1 为此前验证过的版本（对照见 README「升级核对」）。
+用户可见的行为写在 `README.md`。插件同时支持 DSH 0.3.0-rc.4 与 0.4.x：声明 `engines.dsh: ^0.3.0-rc.4 || ^0.4.0-alpha.2`，2026-12-26 在 0.4.0-alpha.2 上对照安装版源码适配并通过 `scripts/acceptance.mjs` 全部 40 项；0.3.0-rc.4 / 0.4.0-alpha.1 为此前验证过的版本（对照见 README「升级核对」）。alpha.2 起 Host 的 Connection RPC 通道必须在同时注入了 `webServer` 的 scope 里注册（`ctx.inject(['connection', 'webServer'], …)`），只注入 `connection` 会报 `connection: RPC channels require a WebServer`。
 
 | 文件 | 作用 |
 | --- | --- |
@@ -107,6 +107,7 @@
 
 - 用 CSS 实现：`<webview>` 布局成 W × H，外层 `transform: scale(s)`。页面的视口就是 W × H。**不要用 `setZoomFactor`**，那会改变页面的设备像素比和坐标。
 - `sendInputEvent` 用的是 guest 自己的 CSS 坐标，所以在任何缩放下点击位置都对。
+- `BrowserBody` 量 stage 的 `ResizeObserver` 回调必须把 `setStage` 推到下一帧（`requestAnimationFrame`）：在回调里同步写 host / webview 样式会让 Chromium 报 `ResizeObserver loop completed with undelivered notifications.`，被窗口错误监听记成未捕获错误，验收会因此失败。这类浏览器 RO 提示现在也不计入错误日志（2026-12-26，0.4.0-alpha.2 上发现）。
 
 **元素选取**
 
@@ -126,6 +127,7 @@
 - 浮窗的动效（2026-12-23）：展开 / 收起用 Web Animations 在「上一次布局高度」和「新姿态的自然高度」之间过渡，`ResizeObserver` 把当前高度记在 `lastHeight`；紧凑态高度是 `auto`，所以不能改成 CSS `transition`。折叠时 `sb-chat-collapsing` 让输入框贴底、标题随上边沿下来，只在动画期间加，不能常驻（会改变展开态记录的锚点）。圆钮 ↔ 卡片是同角落交叉淡入淡出，两者在 `ChatFloat` 里始终按「圆钮在前、卡片在后」的顺序挂载，谁都不在对方的过渡中途重挂；`prefers-reduced-motion` 下全部即时切换。`ui` 命令改状态不走点击路径，所以验收脚本不受动画影响（它本身还会等 700 ms）。
 - `conversation.content` 的 `views` 本地插槽决定折叠：传返回 `null` 的组件就只剩输入框。插槽出口和 `conversation.hero.frame` 层都是 `display: contents`（零尺寸盒），量会话内容要量 `[data-slot="conversation.session"] > *`，`diagnoseDom().transcript.view` 就是它。
 - Host ↔ Client 用 `ctx.connection.rpc` 的自定义通道 `/side-browser`，只有 Owner 能调用；窗口长轮询领命令、再回传结果。
+- Host 的 `ctx.connection.rpc.handle` 自 DSH 0.4.0-alpha.2 起在注册 Context 的 WebServer 上建路由：注册 scope 必须同时注入 `webServer`（`ctx.inject(['connection', 'webServer'], scope => …)`），否则 Host 半以 `connection: RPC channels require a WebServer` 加载失败。
 - 注入到页面里的脚本（`SB_*`）靠 `toString()` 序列化后送进 guest，所以必须是自包含的函数，不能引用闭包变量。
 - `dsh-agent-instructions` 把会话的工作目录当作项目根来加载本文件（有 `.git` 时以它为根）。
 
@@ -167,7 +169,7 @@ DSH 插件规范以 `dsh-doc` 技能为权威，装好的 DSH 才是最终权威
 
 约定：
 
-- `engines.dsh` 以运行版本为下界，预发布后缀照抄；要同时支持 0.3.0-rc.4 与 0.4.x，两段都写（`^0.3.0-rc.4 || ^0.4.0-alpha.1`——单独 `^0.3.0-rc.4` 不含 0.4.x）。新增模块或 `docs/` 文件时同步 `package.json` 的 `files`。
+- `engines.dsh` 以运行版本为下界，预发布后缀照抄；要同时支持 0.3.0-rc.4 与 0.4.x，两段都写（`^0.3.0-rc.4 || ^0.4.0-alpha.2`——单独 `^0.3.0-rc.4` 不含 0.4.x）。新增模块或 `docs/` 文件时同步 `package.json` 的 `files`。
 - 不要由代码改写 profile 的 `cordis.patch.yml`。
 - `client.js` 保持单文件、分段加 JSDoc：手写工厂的相对 `require` 会被 `client-modules` 以 `invalid relative chunk request` 拒绝，自有子模块不会进入浏览器模块表。
 - DSH 升级后按 `dsh-upgrade-plugin` 技能处理：读安装版 `docs/upgrade-guide/README.md`，从插件实测过的版本起逐节对照本插件用到的面（Connection RPC、`tools`、slots、`sidebarRightTabs`、`uiWorkspace`），再决定是改声明还是改代码。最近一次对照记在 README「升级核对」。

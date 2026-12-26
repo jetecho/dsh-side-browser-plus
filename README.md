@@ -104,7 +104,7 @@
 
 ## 安装与卸载
 
-需要 **DSH 桌面应用 0.3.0-rc.4（当前正式版）或 0.4.x**（`engines.dsh: ^0.3.0-rc.4 || ^0.4.0-alpha.1`）。当前正式版 0.3.0-rc.4 上已重新适配并跑通全部验收；0.4.0-alpha.1 / 0.4.1-alpha.1 上此前也验证过。普通网页里打开 DSH 时只有浏览功能，不能被工具控制。
+需要 **DSH 桌面应用 0.3.0-rc.4 或 0.4.x**（`engines.dsh: ^0.3.0-rc.4 || ^0.4.0-alpha.2`）。2026-12-26 在最新的 0.4.0-alpha.2 上适配并跑通全部 40 项验收；0.3.0-rc.4 与 0.4.0-alpha.1 此前也验证过。普通网页里打开 DSH 时只有浏览功能，不能被工具控制。
 
 ### 从 npm 安装（推荐）
 
@@ -116,7 +116,7 @@ dsh plugin --profile desktop add @jetecho/dsh-side-browser-plus
 
 装的是预构建好的文件，没有构建步骤，不需要任何授权。装完重启 DSH 桌面应用，右侧栏的浏览器就换成了本插件；之后在「插件」页里启用 / 停用。
 
-- **更新**：重新执行一次 `add`（可带版本，如 `@jetecho/dsh-side-browser-plus@0.1.3`），再重启 DSH。
+- **更新**：重新执行一次 `add`（可带版本，如 `@jetecho/dsh-side-browser-plus@0.1.4`），再重启 DSH。
 - **卸载**：`dsh plugin --profile desktop remove @jetecho/dsh-side-browser-plus`，或 `ctx.pluginManager.removeBundle('@jetecho/dsh-side-browser-plus')`。卸载后内置浏览器立刻恢复。
 
 ### 其它方式
@@ -163,7 +163,7 @@ node scripts/host.mjs "<脚本>"       在 DSH 的 Host 里跑一段 async (ctx)
   - `callTimeoutMs`：Host 派发命令的默认时限，默认 60000，范围 1000–300000。
   - Client 的轮询重试间隔、看门狗、截图和输入超时是渲染端的安全边界，仍为固定常量；它们不随 Host 行配置下发，避免窗口端用错单位或误改后失去超时保护。
 - `client.js` 保持单文件，用 `// ───────── 名称 ─────────` 分段和 JSDoc 类型维护：实测手写工厂 `require('./模块.js')` 会被 `client-modules` 以 `invalid relative chunk request` 拒绝，自有子模块不会自动进入浏览器模块表；拆成多模块需要完整 Client 构建链。
-- 升级核对：本插件声明 `engines.dsh: ^0.3.0-rc.4 || ^0.4.0-alpha.1`（`peerDependencies` 同样覆盖两代 `dsh-tools`，`schemastery` 为 `~3.20.1 || ~3.20.2-alpha.3`）。2026-12-26 回到本机安装的正式版 0.3.0-rc.4 重新适配：安装版 `docs/upgrade-guide/README.md` 只编到 `v0.3.0-rc.2`，没有 0.3.0-rc.4 → 0.4.x 的条目可读，于是直接对照安装版 0.3.0-rc.4 源码核对了插件用到的全部接口——Connection RPC（`call`/`handle` 与 owner 判定）、`ctx.tools.register`/`defineTool`、`attachments.saveImages`、`sidebar.right.pane.tab(.title)` 与 `sidebarRightTabs` 接管、`conversation.content` 工厂（`variant`/`phase`/`hero`/`onWorkspaceSelected`、局部 `views`）、会话标准 props（含 `inputActions.insertQuote(text, summary)` 与 `QuoteSummary` 的 `label`/`title`/`detail`/`body`）、`uiSession.provide`、`locale`、`workspaces`/`uiWorkspace.openWorkspace`、`dshDesktop.browser` 租约与内置浏览器的 `<webview>` 载体——均与插件用法一致。实机在 0.3.0-rc.4 上安装并通过 `scripts/acceptance.mjs` 40 项；修正了 `ui` 的 `pick: 'start'` 只启动选取器、不插入引用的问题（现在等同按下真实工具栏按钮），并让 `diag` 的工具栏清单带上按钮的无障碍名称。2026-12-24 从 0.3.0-rc.4 升到 0.4.0-alpha.1 的对照见提交 `0b0a59a`。下一次 DSH 升级仍应重新对照。
+- 升级核对：本插件声明 `engines.dsh: ^0.3.0-rc.4 || ^0.4.0-alpha.2`（`peerDependencies` 同样覆盖两代 `dsh-tools`，`schemastery` 为 `~3.20.1 || ~3.20.2-alpha.4`）。2026-12-26 在 DSH 0.4.0-alpha.2 上适配：对照安装版 `docs/upgrade-guide/README.md` 的 `v0.4.0-alpha.1`（alpha.1→alpha.2）与 `v0.4.0-alpha.2` 两节，逐项核对插件用到的全部接口。`v0.4.0-alpha.1` 里与本插件相关的只有 Cordis 关联服务键改用冒号（插件未用）与 Workspace 环境字段（`workspaces.list` 的 `path`/`sessionIds` 仍保留，内置浏览器 `browserWorkspace` 同用）；`v0.4.0-alpha.2` 一节没有触及插件的接口。真正导致 Host 半加载失败的是 alpha.2 的 Connection RPC 变化：`ctx.connection.rpc.handle` 在注册 Context 的 WebServer 上建路由，注册 scope 没有注入 `webServer` 就抛 `connection: RPC channels require a WebServer`（官方 Timeline 插件也改为 `ctx.inject(['connection', 'webServer'], …)`）；`index.js` 的通道注册已照此改。其余接口——`ctx.tools.register`/`defineTool`、`attachments.saveImages`、`sidebar.right.pane.tab(.title)` 与 `sidebarRightTabs` 接管、`conversation.content` 工厂（`variant`/`phase`/`hero`/`onWorkspaceSelected`、局部 `views`）、会话标准 props（含 `inputActions.insertQuote(text, summary)` 与 `QuoteSummary`）、`uiSession.provide`、`locale`、`workspaces`/`uiWorkspace.openWorkspace`、`dshDesktop.browser` 协议 v1（`acquire`/`release`/`onOpenRequested`）与内置浏览器的 `<webview>` 载体——均与安装版用法一致。另修复 stage 的 `ResizeObserver` 回调里同步写布局会让 Chromium 报 `ResizeObserver loop completed with undelivered notifications.`、被窗口错误监听记成未捕获错误的问题：测量推迟到下一帧，这类浏览器提示不再计入错误日志。实机在 0.4.0-alpha.2 上安装并通过 `scripts/acceptance.mjs` 40 项（窗口可见、截图成功路径）。下一次 DSH 升级仍应重新对照。
 
 诊断（仅开发用，没有对应的工具，只能在 Host 侧调用；`development: false` 时不提供 `sideBrowser` 句柄）：
 
