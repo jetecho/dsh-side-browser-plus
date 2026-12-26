@@ -13,7 +13,7 @@
 - **全屏聊天浮窗**：浏览器全屏时当前会话悬浮在页面右下角，可收成一个圆钮；点开是状态和输入框，再点展开会话内容。
 - **选择网页元素加入聊天**（2026-12-24 起）：工具栏按钮进入选取，在页面里点一个元素，它作为一条引用加入当前会话的输入框。
 
-用户可见的行为写在 `README.md`。插件同时支持 DSH 0.3.0-rc.4 与 0.4.x：声明 `engines.dsh: ^0.3.0-rc.4 || ^0.4.0-alpha.2`，2026-12-26 在 0.4.0-alpha.2 上对照安装版源码适配并通过 `scripts/acceptance.mjs` 全部 40 项；0.3.0-rc.4 / 0.4.0-alpha.1 为此前验证过的版本（对照见 README「升级核对」）。alpha.2 起 Host 的 Connection RPC 通道必须在同时注入了 `webServer` 的 scope 里注册（`ctx.inject(['connection', 'webServer'], …)`），只注入 `connection` 会报 `connection: RPC channels require a WebServer`。
+用户可见的行为写在 `README.md`。插件同时支持 DSH 0.3.0-rc.4 与 0.4.x：声明 `engines.dsh: ^0.3.0-rc.4 || ^0.4.0-alpha.1`（`^0.4.0-alpha.1` 同时覆盖 0.4.0-alpha.1 与 alpha.2），2026-12-26 在 0.4.0-alpha.2 上对照安装版源码适配并通过 `scripts/acceptance.mjs` 全部 40 项；0.3.0-rc.4 / 0.4.0-alpha.1 为此前验证过的版本（对照见 README「升级核对」）。alpha.2 起 Host 的 Connection RPC 通道必须在同时注入了 `webServer` 的 scope 里注册（`ctx.inject(['connection', 'webServer'], …)`），只注入 `connection` 会报 `connection: RPC channels require a WebServer`。
 
 | 文件 | 作用 |
 | --- | --- |
@@ -169,7 +169,7 @@ DSH 插件规范以 `dsh-doc` 技能为权威，装好的 DSH 才是最终权威
 
 约定：
 
-- `engines.dsh` 以运行版本为下界，预发布后缀照抄；要同时支持 0.3.0-rc.4 与 0.4.x，两段都写（`^0.3.0-rc.4 || ^0.4.0-alpha.2`——单独 `^0.3.0-rc.4` 不含 0.4.x）。新增模块或 `docs/` 文件时同步 `package.json` 的 `files`。
+- `engines.dsh` 以运行版本为下界，预发布后缀照抄；要同时支持 0.3.0-rc.4 与 0.4.x，两段都写（`^0.3.0-rc.4 || ^0.4.0-alpha.1`——单独 `^0.3.0-rc.4` 不含 0.4.x；下界保留 `alpha.1` 时 SemVer 仍接受 `alpha.2`）。新增模块或 `docs/` 文件时同步 `package.json` 的 `files`。
 - 不要由代码改写 profile 的 `cordis.patch.yml`。
 - `client.js` 保持单文件、分段加 JSDoc：手写工厂的相对 `require` 会被 `client-modules` 以 `invalid relative chunk request` 拒绝，自有子模块不会进入浏览器模块表。
 - DSH 升级后按 `dsh-upgrade-plugin` 技能处理：读安装版 `docs/upgrade-guide/README.md`，从插件实测过的版本起逐节对照本插件用到的面（Connection RPC、`tools`、slots、`sidebarRightTabs`、`uiWorkspace`），再决定是改声明还是改代码。最近一次对照记在 README「升级核对」。
