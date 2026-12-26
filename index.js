@@ -12,8 +12,10 @@
  * - screenshots are stored through `ctx.attachments`, so the model receives an
  *   image block and the transcript keeps the picture.
  *
- * The channel only needs the generic Connection RPC, so no Typert build product
- * is involved. Nothing here touches a webview directly.
+ * The channel uses the generic Connection RPC, so no Typert build product is
+ * involved. Since DSH 0.4.0-alpha.2 an RPC channel registers on the Host
+ * WebServer, so the registering scope must inject `webServer` as well.
+ * Nothing here touches a webview directly.
  */
 import { appendFileSync } from 'node:fs'
 import { defineTool } from '@deepseek-ai/dsh-tools'
@@ -29,7 +31,7 @@ export const inject = ['connection', 'tools']
 const CHANNEL = '/side-browser'
 
 /** Source stamp reported by the Host half; bump whenever this file changes. */
-const HOST_BUILD = '2026-12-23.5'
+const HOST_BUILD = '2026-12-26.1'
 
 /** How long one window long-poll may hang before it returns empty. */
 const HOLD_MS = 25000
@@ -544,7 +546,12 @@ export function apply(ctx, config = {}) {
       scope.effect(() => () => { if (services[name] === scope[name]) services[name] = undefined }, `side-browser: optional ${name}`)
     })
   }
-  ctx.effect(() => ctx.connection.rpc.handle(CHANNEL, (method, payload, signal, peer) => bridge.handle(method, payload, signal, peer)), 'side-browser: channel')
+  // DSH 0.4.0-alpha.2 registers an RPC channel on the WebServer of the
+  // registering Context; without `webServer` in its inject list the
+  // registration throws "connection: RPC channels require a WebServer".
+  ctx.inject(['connection', 'webServer'], (scope) => {
+    scope.effect(() => scope.connection.rpc.handle(CHANNEL, (method, payload, signal, peer) => bridge.handle(method, payload, signal, peer)), 'side-browser: channel')
+  })
   for (const tool of createTools(services, bridge)) ctx.effect(() => ctx.tools.register(tool), `side-browser: tool ${tool.name}`)
   // A handle for diagnostics: the Host console or the Inspector can send a command straight to a window.
   // It is a developer surface (opt out with `development: false`), never a tool exposed to the model.
