@@ -13,7 +13,7 @@
 - **全屏聊天浮窗**：浏览器全屏时当前会话悬浮在页面右下角，可收成一个圆钮；点开是状态和输入框，再点展开会话内容。
 - **选择网页元素加入聊天**（2026-12-24 起）：工具栏按钮进入选取，在页面里点一个元素，它作为一条引用加入当前会话的输入框。
 
-用户可见的行为写在 `README.md`。插件同时支持 DSH 0.3.0-rc.4 与 0.4.x：声明 `engines.dsh: ^0.3.0-rc.4 || ^0.4.0-alpha.1`（`^0.4.0-alpha.1` 同时覆盖 0.4.0-alpha.1 与 alpha.2），2026-12-26 在 0.4.0-alpha.2 上对照安装版源码适配并通过 `scripts/acceptance.mjs` 全部 40 项；0.3.0-rc.4 / 0.4.0-alpha.1 为此前验证过的版本（对照见 README「升级核对」）。alpha.2 起 Host 的 Connection RPC 通道必须在同时注入了 `webServer` 的 scope 里注册（`ctx.inject(['connection', 'webServer'], …)`），只注入 `connection` 会报 `connection: RPC channels require a WebServer`。
+用户可见的行为写在 `README.md`。插件同时支持 DSH 0.3.0-rc.4 与 0.4.x：声明 `engines.dsh: ^0.3.0-rc.4 || ^0.4.0-alpha.1`（`^0.4.0-alpha.1` 同时覆盖 0.4.0-alpha.1 与 alpha.2），**2026-12-29 在 0.4.1-alpha.1 上验证功能全部正常：插件正常加载，`scripts/check.mjs` 39 项与 `scripts/acceptance.mjs` 全部 40 项验收通过，11 个 `browser_*` 工具实机可用**（对照见 README「升级核对」）；2026-12-26 在 0.4.0-alpha.2 上对照安装版源码适配并通过 `scripts/acceptance.mjs` 全部 40 项；0.3.0-rc.4 / 0.4.0-alpha.1 为此前验证过的版本。alpha.2 起 Host 的 Connection RPC 通道必须在同时注入了 `webServer` 的 scope 里注册（`ctx.inject(['connection', 'webServer'], …)`），只注入 `connection` 会报 `connection: RPC channels require a WebServer`。
 
 | 文件 | 作用 |
 | --- | --- |
@@ -185,7 +185,7 @@ DSH 插件规范以 `dsh-doc` 技能为权威，装好的 DSH 才是最终权威
 | `node scripts/acceptance.mjs` | 在运行中的 DSH 里逐条验收第 4 节（40 步）；默认在屏幕上的会话里开一个自己的标签页来测，结束后关掉并还原右侧栏、全屏、聊天浮窗和「最近一次设置」 | 碰（见下） |
 | `node scripts/host.mjs "<脚本>"` | 在 DSH 的 Host 里跑一段 `async (ctx) => { … }`，用来查状态或做一次性的检查 | 取决于脚本 |
 
-`acceptance.mjs` 的选项：`--list` 只读地列出窗口、会话、标签页和诊断；`--current` 用当前标签页而不是自己开一个（要求它在屏幕上且右侧栏展开，否则需要 `--force`）；`--session ID` 指定会话；`--skip a,b` 按关键词跳过步骤；`--keep` 不还原。需要屏幕的步骤（新开标签页、全屏聊天浮窗、截图）在后台会话上会标成 SKIP，不算失败。它走 Inspector（127.0.0.1:9230），Inspector 由「Developer tools」套件提供，在插件页被停用时脚本会在第一步报 `does not answer`——这是 profile 的状态，不要擅自改回去，问用户。
+`acceptance.mjs` 的选项：`--list` 只读地列出窗口、会话、标签页和诊断；`--current` 用当前标签页而不是自己开一个（要求它在屏幕上且右侧栏展开，否则需要 `--force`）；`--session ID` 指定会话；`--skip a,b` 按关键词跳过步骤；`--keep` 不还原。需要屏幕的步骤（新开标签页、全屏聊天浮窗、截图）在后台会话上会标成 SKIP，不算失败。它走 Inspector（127.0.0.1:9230），Inspector 由「Developer tools」套件提供（0.4.1-alpha.1 上为 `@deepseek-ai/dsh-experimental-inspector-profile`，默认关闭；经用户同意可用 `plugin_manager` 的 `set_bundle` 临时启用，跑完恢复关闭），在插件页被停用时脚本会在第一步报 `does not answer`——这是 profile 的状态，不要擅自改回去，问用户。
 
 **什么时候跑验收**：在你自己的会话处于屏幕上时跑。验收默认在屏幕上的会话里开自己的标签页，用户正看着你时就是这样；它开合的是自己的标签页，不动已有的标签页。窗口可见时，截图那一步验证的是成功路径；窗口不可见时验证的是快速失败。两种都算通过，输出里写明是哪一种。
 
