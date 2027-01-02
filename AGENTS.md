@@ -13,7 +13,7 @@
 - **全屏聊天浮窗**：浏览器全屏时当前会话悬浮在页面右下角，可收成一个圆钮；点开是状态和输入框，再点展开会话内容。
 - **选择网页元素加入聊天**（2026-12-24 起）：工具栏按钮进入选取，在页面里点一个元素，它作为一条引用加入当前会话的输入框。
 
-用户可见的行为写在 `README.md`。插件同时支持 DSH 0.3.0-rc.4 与 0.4.x：声明 `engines.dsh: ^0.3.0-rc.4 || ^0.4.0-alpha.1`（`^0.4.0-alpha.1` 同时覆盖 0.4.0-alpha.1 与 alpha.2），**2026-12-29 在 0.4.1-alpha.1 上验证功能全部正常：插件正常加载，`scripts/check.mjs` 39 项与 `scripts/acceptance.mjs` 全部 40 项验收通过，11 个 `browser_*` 工具实机可用**（对照见 README「升级核对」）；2026-12-26 在 0.4.0-alpha.2 上对照安装版源码适配并通过 `scripts/acceptance.mjs` 全部 40 项；0.3.0-rc.4 / 0.4.0-alpha.1 为此前验证过的版本。alpha.2 起 Host 的 Connection RPC 通道必须在同时注入了 `webServer` 的 scope 里注册（`ctx.inject(['connection', 'webServer'], …)`），只注入 `connection` 会报 `connection: RPC channels require a WebServer`。
+用户可见的行为写在 `README.md`。插件同时支持 DSH 0.3.0-rc.4 与 0.4.x：声明 `engines.dsh: ^0.3.0-rc.4 || ^0.4.0-alpha.1`（`^0.4.0-alpha.1` 同时覆盖 0.4.0-alpha.1 与 alpha.2），**2027-01-02 在 0.4.1-alpha.2 上验证功能全部正常：插件正常加载，`scripts/check.mjs` 39 项与 `scripts/acceptance.mjs` 全部 40 项验收通过，11 个 `browser_*` 工具实机可用**（对照见 README「升级核对」）；2026-12-29 在 0.4.1-alpha.1、2026-12-26 在 0.4.0-alpha.2 上也验证通过；0.3.0-rc.4 / 0.4.0-alpha.1 为此前验证过的版本。alpha.2 起 Host 的 Connection RPC 通道必须在同时注入了 `webServer` 的 scope 里注册（`ctx.inject(['connection', 'webServer'], …)`），只注入 `connection` 会报 `connection: RPC channels require a WebServer`。
 
 | 文件 | 作用 |
 | --- | --- |
@@ -27,7 +27,7 @@
 
 ## 2. 动手前必须知道：这个目录是「活」的
 
-它正被用户运行中的 DSH 以 `link:D:\code\dsh-side-browser` 链接（profile `desktop`）：
+2027-01-02 核实时，用户运行中的 DSH（profile `desktop`）装的是 npm 发布版 `@jetecho/dsh-side-browser-plus@0.1.4`（`list_bundles` 的 `source` 为 `@jetecho/dsh-side-browser-plus@0.1.4`，不是 `link:`；副本与工作区 `index.js` / `client.js` / `package.json` 哈希一致），此时保存工作区文件**不会**热更新——改动要生效需发布新版本并重新 `add`，或把 profile 改为 `link:` 安装。如果按 `link:D:\code\dsh-side-browser` 链接（profile `desktop`）安装：
 
 - **每次保存 `client.js`，所有打开的 DSH 窗口立刻热更新**：插件实例重建，每个浏览器标签页重新挂载。页面会自动回来，各标签页的模式、宽高和缩放从逐标签的持久化记录恢复（见 README）。
 - **改 `index.js` 不会自动生效**：要让 profile 重算一次（`plugin_manager` 对这一行 `set_plugin` `enabled: true`，或停用再启用）。
@@ -189,7 +189,7 @@ DSH 插件规范以 `dsh-doc` 技能为权威，装好的 DSH 才是最终权威
 
 **什么时候跑验收**：在你自己的会话处于屏幕上时跑。验收默认在屏幕上的会话里开自己的标签页，用户正看着你时就是这样；它开合的是自己的标签页，不动已有的标签页。窗口可见时，截图那一步验证的是成功路径；窗口不可见时验证的是快速失败。两种都算通过，输出里写明是哪一种。
 
-改 `client.js` 之后：等几秒让 HMR 生效，用 `--list` 确认 `build` 变了，再跑验收。
+改 `client.js` 之后：等几秒让 HMR 生效，用 `--list` 确认 `build` 变了，再跑验收（当前 profile 是 npm 安装版时不热更新，需要发布并重装，或临时改回 `link:`，见第 2 节）。
 改 `index.js` 之后：让 profile 重算，再确认 `ctx.get('sideBrowser').build`（`index.js` 的 `HOST_BUILD`）已经是新的。
 
 **环境**（Windows）：
